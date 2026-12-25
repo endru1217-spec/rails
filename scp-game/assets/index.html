@@ -1,0 +1,1153 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SCP Rail Escape 3D</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    font-family: 'Segoe UI', sans-serif;
+  }
+  body { overflow: hidden; background: #04060a; color: #e2e8f0; touch-action: none; }
+  #loader {
+    position: fixed; inset: 0; background: #04060a; color: #f97316;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; font-weight: bold; z-index: 60;
+  }
+  #main-menu {
+    position: fixed; inset: 0; z-index: 55;
+    background: radial-gradient(circle at center, rgba(15, 23, 42, 0.88), rgba(4, 6, 10, 0.97));
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 20px; text-align: center;
+  }
+  .menu-card {
+    background: rgba(10, 15, 26, 0.95); border: 1px solid #f97316;
+    border-radius: 16px; padding: 26px 28px; width: 100%; max-width: 390px;
+    box-shadow: 0 0 40px rgba(249, 115, 22, 0.2);
+  }
+  .menu-card h1 { font-size: 26px; color: #f97316; letter-spacing: 1px; margin-bottom: 6px; }
+  .menu-card p { font-size: 13px; color: #94a3b8; margin-bottom: 18px; }
+  .m-btn {
+    width: 100%; padding: 13px; margin-top: 10px; border: none;
+    border-radius: 10px; font-size: 15px; font-weight: bold; cursor: pointer;
+    transition: transform 0.1s;
+  }
+  .m-btn:active { transform: scale(0.97); }
+  .btn-solo { background: #f97316; color: #04060a; }
+  .btn-host { background: #0284c7; color: #fff; }
+  .btn-join { background: #16a34a; color: #fff; }
+  .join-row { display: flex; gap: 8px; margin-top: 10px; }
+  .join-row input {
+    width: 48%; padding: 11px; border-radius: 10px; border: 1px solid #334155;
+    background: #0f172a; color: #fff; font-size: 16px; font-weight: bold;
+    text-align: center; user-select: text; -webkit-user-select: text;
+  }
+  #host-box {
+    display: none; margin-top: 14px; padding: 12px;
+    background: #0f172a; border: 1px solid #38bdf8; border-radius: 10px;
+  }
+  #reentry-fx {
+    position: fixed; inset: 0; pointer-events: none; z-index: 4; opacity: 0;
+    background: radial-gradient(
+      circle, transparent 48%,
+      rgba(249, 115, 22, 0.55) 82%,
+      rgba(255, 237, 213, 0.9) 100%
+    );
+    transition: opacity 0.12s;
+  }
+  #screamer-fx {
+    display: none; position: fixed; inset: 0; pointer-events: none; z-index: 35;
+    background: radial-gradient(circle, rgba(220, 38, 38, 0.25) 30%, rgba(127, 29, 29, 0.95) 100%);
+  }
+  #hud {
+    position: fixed; top: 10px; left: 10px;
+    background: rgba(8, 12, 20, 0.86); backdrop-filter: blur(6px);
+    padding: 10px 14px; border-radius: 10px; border: 1px solid #f97316;
+    font-size: 12px; line-height: 1.5; z-index: 5;
+  }
+  #speed-val { font-size: 22px; font-weight: bold; color: #fbbf24; }
+  #heat-badge { color: #ef4444; font-weight: bold; display: none; }
+  #scp-radar {
+    position: fixed; top: 10px; right: 10px;
+    background: rgba(8, 12, 20, 0.86);
+    padding: 10px 14px; border-radius: 10px; border: 1px solid #dc2626;
+    font-size: 12px; text-align: right; line-height: 1.55; z-index: 5;
+  }
+  #mobile-ui {
+    position: fixed; bottom: 14px; left: 14px; right: 14px;
+    display: flex; justify-content: space-between; align-items: flex-end;
+    pointer-events: none; z-index: 25;
+  }
+  .touch-group { display: flex; gap: 10px; pointer-events: auto; }
+  .t-btn {
+    width: 60px; height: 60px; border-radius: 15px;
+    background: rgba(15, 23, 42, 0.78); border: 2px solid #38bdf8;
+    color: #fff; font-weight: bold; font-size: 11px;
+    display: flex; align-items: center; justify-content: center;
+    text-align: center;
+  }
+  .t-btn:active { background: #0284c7; }
+  #gameover {
+    display: none; position: fixed; inset: 0;
+    background: rgba(5, 7, 12, 0.94);
+    flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; z-index: 45; text-align: center; padding: 20px;
+  }
+  #gameover button {
+    padding: 12px 26px; font-size: 16px; font-weight: bold;
+    background: #f97316; color: #04060a; border: none;
+    border-radius: 8px; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<div id="loader">⏳ Загрузка рельсов, SCP и меню...</div>
+<div id="reentry-fx"></div>
+<div id="screamer-fx"></div>
+
+<div id="main-menu">
+  <div class="menu-card">
+    <h1>🚂 SCP RAIL ESCAPE</h1>
+    <p>Уходи от Скромника на вагонетке, переключай стрелки и обнимай SCP-999</p>
+    <button class="m-btn btn-solo" onclick="startSolo()">🎮 ИГРАТЬ ОДИНОЧНО</button>
+    <button class="m-btn btn-host" onclick="startHost()">🌐 КРОССПЛЕЙ: СОЗДАТЬ КОМНАТУ</button>
+    <div id="host-box">
+      <div style="font-size:12px;color:#94a3b8">Код комнаты для друга (ПК / Телефон):</div>
+      <div id="room-code-lbl" style="font-size:26px;font-weight:bold;color:#4ade80;margin:4px 0">----</div>
+      <div id="host-wait-txt" style="font-size:12px;color:#38bdf8">Ожидание подключения...</div>
+      <button class="m-btn btn-solo" style="margin-top:8px;padding:9px" onclick="beginPlay()">▶ ПОЕХАЛИ СЕЙЧАС</button>
+    </div>
+    <div class="join-row">
+      <input id="join-code-in" maxlength="4" placeholder="Код (4 циф.)">
+      <button class="m-btn btn-join" style="margin-top:0;width:52%" onclick="startJoin()">🔗 ВОЙТИ</button>
+    </div>
+    <div id="menu-msg" style="font-size:12px;color:#fbbf24;margin-top:8px"></div>
+  </div>
+</div>
+
+<div id="hud">
+  <div>🚂 СКОРОСТЬ: <span id="speed-val">0</span> км/ч</div>
+  <div id="heat-badge">🔥 ВХОД В АТМОСФЕРУ!</div>
+  <div>🔄 Кругов: <b id="laps" style="color:#38bdf8">0</b> | Путь: <b id="dist-m">0</b> м</div>
+  <div>🛤️ Ветка: <b id="branch-name" style="color:#4ade80">Левый путь</b></div>
+</div>
+
+<div id="scp-radar">
+  <div id="net-badge" style="color:#94a3b8;font-size:11px">Режим: Одиночный</div>
+  <div>096: <b id="dist-096" style="color:#ef4444">60 м</b></div>
+  <div>999: <b id="dist-999" style="color:#fb923c">впереди</b></div>
+</div>
+
+<div id="mobile-ui">
+  <div class="touch-group">
+    <div class="t-btn" id="btn-brake" style="border-color:#ef4444">ТОРМОЗ<br>(S)</div>
+    <div class="t-btn" id="btn-gas" style="border-color:#22c55e">ГАЗ<br>(W)</div>
+  </div>
+  <div class="touch-group">
+    <div class="t-btn" onclick="releaseSCP999()" style="border-color:#fb923c">ЖИЖА<br>(Й)</div>
+    <div class="t-btn" onclick="toggleLever()" style="border-color:#fbbf24">СТРЕЛКА<br>(G)</div>
+    <div class="t-btn" onclick="toggleCartSeat()">СЕСТЬ<br>(F)</div>
+  </div>
+</div>
+
+<div id="gameover">
+  <h1 id="go-title" style="color:#ef4444;font-size:30px">СКРОМНИК ДОГНАЛ ВАС!</h1>
+  <p id="go-desc" style="color:#94a3b8;font-size:16px"></p>
+  <button onclick="location.reload()">В ГЛАВНОЕ МЕНЮ</button>
+</div>
+<script>
+let scene, camera, renderer, clock, cartSpot, headLamp;
+let cartGroup, peerCartGroup, plasmaCone, scp096, scp999;
+let mixer096 = null, mixer999 = null;
+let fallback096 = null, fallback999 = null;
+
+let peer = null, conn = null, isHost = false;
+let peerState = null;
+
+let yaw = 0, pitch = 0, isDragging = false, lampOn = true;
+let inCart = true, gameStarted = false, gameOver = false;
+let screamerActive = false, screamerTimer = 0;
+let touchGas = false, touchBrake = false, lastTouchX = 0, lastTouchY = 0;
+
+const RING_LEN = 2400;
+const FORK_PERIOD = 400;
+const SEG_LEN = 4.0;
+const MAX_VEL = 72;
+
+let cartS = 20, cartVel = 18, cartBranch = -1;
+let playerS = 20, playerLat = 0, playerBranch = -1;
+let laps = 0, totalDist = 0, shakeTime = 0;
+
+let scp096S = RING_LEN - 45;
+let scp999S = 160, scp999Branch = -1;
+let scp999Hugging = false;
+
+const keys = {}, wheels = [], peerWheels = [], fireParticles = [];
+const activeSegs = new Map();
+const activeLevers = new Map();
+const switchDir = new Map();
+
+let floorTex, woodTex, metalTex;
+let floorMat, woodMat, steelMat;
+let geos = {};
+
+function loadScriptB64(b64) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = atob(b64);
+    s.onload = resolve;
+    s.onerror = reject;
+    document.head.appendChild(s);
+  });
+}
+
+async function startEngine() {
+  try {
+    await loadScriptB64('aHR0cHM6Ly91bnBrZy5jb20vdGhyZWVAMC4xMjguMC9idWlsZC90aHJlZS5taW4uanM=');
+    await loadScriptB64('aHR0cHM6Ly91bnBrZy5jb20vdGhyZWVAMC4xMjguMC9leGFtcGxlcy9qcy9sb2FkZXJzL0dMVEZMb2FkZXIuanM=');
+  } catch (e) {
+    await loadScriptB64('aHR0cHM6Ly9jZG4uanNkZWxpdnIubmV0L25wbS90aHJlZUAwLjEyOC4wL2J1aWxkL3RocmVlLm1pbi5qcw==');
+    await loadScriptB64('aHR0cHM6Ly9jZG4uanNkZWxpdnIubmV0L25wbS90aHJlZUAwLjEyOC4wL2V4YW1wbGVzL2pzL2xvYWRlcnMvR0xURkxvYWRlci5qcw==');
+  }
+  try {
+    await loadScriptB64('aHR0cHM6Ly91bnBrZy5jb20vcGVlcmpzQDEuNS40L2Rpc3QvcGVlcmpzLm1pbi5qcw==');
+  } catch (e) {}
+
+  document.getElementById('loader').style.display = 'none';
+  initWorld();
+}
+
+function beginPlay() {
+  document.getElementById('main-menu').style.display = 'none';
+  gameStarted = true;
+  if (renderer && renderer.domElement.requestPointerLock) {
+    try { renderer.domElement.requestPointerLock(); } catch (e) {}
+  }
+}
+
+function startSolo() {
+  isHost = true;
+  document.getElementById('net-badge').innerText = 'Режим: Одиночный';
+  beginPlay();
+}
+
+function startHost() {
+  if (typeof Peer === 'undefined') {
+    document.getElementById('menu-msg').innerText = 'Ошибка сети для кроссплея';
+    return;
+  }
+  const code = String(Math.floor(1000 + Math.random() * 9000));
+  isHost = true;
+  document.getElementById('host-box').style.display = 'block';
+  document.getElementById('room-code-lbl').innerText = code;
+  peer = new Peer('scp-rail-' + code);
+  peer.on('connection', (c) => {
+    conn = c;
+    setupPeerEvents();
+    document.getElementById('host-wait-txt').innerText = '🟢 Друг подключился!';
+    document.getElementById('net-badge').innerText = '🌐 Кроссплей (Хост)';
+    setTimeout(beginPlay, 600);
+  });
+}
+
+function startJoin() {
+  if (typeof Peer === 'undefined') return;
+  const code = document.getElementById('join-code-in').value.trim();
+  if (code.length < 4) {
+    document.getElementById('menu-msg').innerText = 'Введите 4 цифры кода!';
+    return;
+  }
+  isHost = false;
+  document.getElementById('menu-msg').innerText = 'Подключение к комнате...';
+  peer = new Peer();
+  peer.on('open', () => {
+    conn = peer.connect('scp-rail-' + code);
+    setupPeerEvents();
+  });
+}
+
+function setupPeerEvents() {
+  conn.on('open', () => {
+    peerCartGroup.visible = true;
+    document.getElementById('net-badge').innerText = '🟢 Кроссплей активен';
+    beginPlay();
+  });
+  conn.on('data', (data) => {
+    peerState = data;
+    if (data.sw) {
+      switchDir.set(data.sw.wf, data.sw.dir);
+      const lv = activeLevers.get(data.sw.wf);
+      if (lv) {
+        lv.pivot.rotation.z = data.sw.dir === 1 ? -0.55 : 0.55;
+        lv.lamp.material.color.setHex(data.sw.dir === 1 ? 0xf59e0b : 0x22c55e);
+      }
+    }
+    if (!isHost && typeof data.s096 === 'number') {
+      scp096S = data.s096;
+    }
+  });
+  conn.on('close', () => {
+    peerCartGroup.visible = false;
+    document.getElementById('net-badge').innerText = 'Друг вышел';
+  });
+}
+
+function playScreamerSound() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    [160, 290, 540, 880].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = idx % 2 === 0 ? 'sawtooth' : 'square';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.85, now + 0.35);
+      osc.frequency.exponentialRampToValueAtTime(95, now + 1.25);
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.25);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 1.3);
+    });
+  } catch (e) {}
+}
+
+function wrapS(s) {
+  return ((s % RING_LEN) + RING_LEN) % RING_LEN;
+}
+
+function ringDelta(fromS, toS) {
+  let d = wrapS(toS) - wrapS(fromS);
+  if (d > RING_LEN / 2) d -= RING_LEN;
+  if (d < -RING_LEN / 2) d += RING_LEN;
+  return d;
+}
+function createTextures() {
+  const rc = document.createElement('canvas');
+  rc.width = 256; rc.height = 256;
+  const rctx = rc.getContext('2d');
+  rctx.fillStyle = '#1e2530';
+  rctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 1600; i++) {
+    const v = 24 + Math.floor(Math.random() * 42);
+    rctx.fillStyle = `rgb(${v},${v + 5},${v + 12})`;
+    rctx.fillRect(
+      Math.random() * 256, Math.random() * 256,
+      3 + Math.random() * 8, 3 + Math.random() * 8
+    );
+  }
+  floorTex = new THREE.CanvasTexture(rc);
+
+  const wc = document.createElement('canvas');
+  wc.width = 128; wc.height = 128;
+  const wctx = wc.getContext('2d');
+  wctx.fillStyle = '#4a2c18';
+  wctx.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 160; i++) {
+    wctx.fillStyle = 'rgba(20,10,4,0.35)';
+    wctx.fillRect(Math.random() * 128, 0, 2, 128);
+  }
+  woodTex = new THREE.CanvasTexture(wc);
+
+  const mc = document.createElement('canvas');
+  mc.width = 128; mc.height = 128;
+  const mctx = mc.getContext('2d');
+  mctx.fillStyle = '#3b4654';
+  mctx.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 350; i++) {
+    const sh = 50 + Math.floor(Math.random() * 35);
+    mctx.fillStyle = `rgb(${sh},${sh + 4},${sh + 10})`;
+    mctx.fillRect(Math.random() * 128, Math.random() * 128, 6, 2);
+  }
+  metalTex = new THREE.CanvasTexture(mc);
+}
+
+function getForkSpread(s) {
+  const loc = wrapS(s) % FORK_PERIOD;
+  if (loc <= 40 || loc >= 360) return 0;
+  return Math.sin(((loc - 40) / 320) * Math.PI) * 16.5;
+}
+
+function getRingPoint(s, branch = -1) {
+  const ws = wrapS(s);
+  const theta = (ws / RING_LEN) * Math.PI * 2;
+  const R = 360 + Math.sin(theta * 3) * 45 + Math.cos(theta * 5) * 20;
+  const spread = getForkSpread(ws) * branch;
+
+  const rTotal = R + spread;
+  const x = Math.cos(theta) * rTotal;
+  const z = -Math.sin(theta) * rTotal;
+  const y = Math.sin(theta * 4) * 16 + Math.cos(theta * 6) * 6;
+  return new THREE.Vector3(x, y, z);
+}
+
+function getFrameAtS(s, branch = -1) {
+  const p1 = getRingPoint(s, branch);
+  const p2 = getRingPoint(s + 0.6, branch);
+  const tangent = p2.clone().sub(p1).normalize();
+  const right = new THREE.Vector3()
+    .crossVectors(tangent, new THREE.Vector3(0, 1, 0)).normalize();
+  const up = new THREE.Vector3().crossVectors(right, tangent).normalize();
+  return { pos: p1, tangent, right, up };
+}
+
+function initWorld() {
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x050811);
+  scene.fog = new THREE.FogExp2(0x050811, 0.011);
+
+  camera = new THREE.PerspectiveCamera(
+    75, window.innerWidth / window.innerHeight, 0.1, 200
+  );
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  document.body.appendChild(renderer.domElement);
+
+  scene.add(new THREE.HemisphereLight(0x94a3b8, 0x0f172a, 1.1));
+
+  headLamp = new THREE.SpotLight(0xfef3c7, 2.0, 65, 0.65, 0.45);
+  headLamp.position.set(0, 0.15, 0);
+  headLamp.target.position.set(0, 0, -10);
+  camera.add(headLamp, headLamp.target);
+  scene.add(camera);
+
+  createTextures();
+
+  floorMat = new THREE.MeshStandardMaterial({
+    map: floorTex, bumpMap: floorTex, bumpScale: 0.12, roughness: 0.92
+  });
+  woodMat = new THREE.MeshStandardMaterial({
+    map: woodTex, roughness: 0.85
+  });
+  steelMat = new THREE.MeshStandardMaterial({
+    map: metalTex, color: 0xe2e8f0, metalness: 0.85, roughness: 0.22
+  });
+
+  const segL = SEG_LEN + 1.5;
+  geos = {
+    floor: new THREE.BoxGeometry(8.8, 0.6, segL),
+    rail: new THREE.BoxGeometry(0.11, 0.15, segL),
+    tie: new THREE.BoxGeometry(2.2, 0.11, 0.24),
+    spark: new THREE.SphereGeometry(0.14, 6, 6)
+  };
+
+  buildCartsAndPlasma();
+  buildSCPs();
+  updateStreamingRing();
+  setupControls();
+
+  clock = new THREE.Clock();
+  animate();
+}
+
+function makeCartObject(lightColor, wheelList, withDriver = false) {
+  const grp = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({
+    map: metalTex, color: 0x475569, metalness: 0.78, roughness: 0.3
+  });
+  const rimMat = new THREE.MeshStandardMaterial({
+    color: 0x64748b, metalness: 0.88, roughness: 0.2
+  });
+  const wheelMat = new THREE.MeshStandardMaterial({
+    color: 0x1e293b, metalness: 0.92, roughness: 0.18
+  });
+
+  const chassis = new THREE.Mesh(
+    new THREE.BoxGeometry(1.38, 0.16, 2.3), bodyMat
+  );
+  chassis.position.y = 0.36;
+  grp.add(chassis);
+
+  const wGeo = new THREE.CylinderGeometry(0.23, 0.23, 0.11, 14);
+  wGeo.rotateZ(Math.PI / 2);
+  [-0.68, 0.68].forEach(wz => {
+    [-0.72, 0.72].forEach(wx => {
+      const w = new THREE.Mesh(wGeo, wheelMat);
+      w.position.set(wx, 0.32, wz);
+      grp.add(w);
+      wheelList.push(w);
+    });
+  });
+
+  const floor = new THREE.Mesh(
+    new THREE.BoxGeometry(1.32, 0.08, 2.15), bodyMat
+  );
+  floor.position.y = 0.46;
+  const wL = new THREE.Mesh(
+    new THREE.BoxGeometry(0.08, 0.88, 2.2), bodyMat
+  );
+  wL.position.set(-0.67, 0.9, 0); wL.rotation.z = 0.12;
+  const wR = new THREE.Mesh(
+    new THREE.BoxGeometry(0.08, 0.88, 2.2), bodyMat
+  );
+  wR.position.set(0.67, 0.9, 0); wR.rotation.z = -0.12;
+  const wF = new THREE.Mesh(
+    new THREE.BoxGeometry(1.44, 0.88, 0.08), bodyMat
+  );
+  wF.position.set(0, 0.9, -1.08);
+  const wB = new THREE.Mesh(
+    new THREE.BoxGeometry(1.44, 0.88, 0.08), bodyMat
+  );
+  wB.position.set(0, 0.9, 1.08);
+  const rB = new THREE.Mesh(
+    new THREE.BoxGeometry(1.54, 0.08, 0.14), rimMat
+  );
+  rB.position.set(0, 1.33, 1.13);
+
+  const spot = new THREE.SpotLight(lightColor, 3.0, 95, 0.65, 0.45);
+  spot.position.set(0, 1.2, 1.3);
+  spot.target.position.set(0, 0.5, 16);
+
+  grp.add(floor, wL, wR, wF, wB, rB, spot, spot.target);
+
+  if (withDriver) {
+    const suit = new THREE.MeshStandardMaterial({ color: 0x22c55e });
+    const dBody = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.24, 0.28, 0.8, 8), suit
+    );
+    dBody.position.set(0, 1.0, 0);
+    const dHead = new THREE.Mesh(
+      new THREE.SphereGeometry(0.22, 10, 10),
+      new THREE.MeshStandardMaterial({ color: 0xfde68a })
+    );
+    dHead.position.set(0, 1.6, 0);
+    grp.add(dBody, dHead);
+  }
+  return grp;
+}
+function buildCartsAndPlasma() {
+  cartGroup = makeCartObject(0xbae6fd, wheels, false);
+  const pGeo = new THREE.ConeGeometry(1.55, 3.2, 20, 1, true);
+  pGeo.rotateX(-Math.PI / 2);
+  const pMat = new THREE.MeshBasicMaterial({
+    color: 0xf97316, transparent: true, opacity: 0.0,
+    side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+  plasmaCone = new THREE.Mesh(pGeo, pMat);
+  plasmaCone.position.set(0, 0.95, 0.8);
+  cartGroup.add(plasmaCone);
+  scene.add(cartGroup);
+
+  peerCartGroup = makeCartObject(0x4ade80, peerWheels, true);
+  peerCartGroup.visible = false;
+  scene.add(peerCartGroup);
+}
+
+function tryLoadModel(candidates, targetHeight, onLoaded) {
+  if (typeof THREE.GLTFLoader === 'undefined') return;
+  const loader = new THREE.GLTFLoader();
+  let idx = 0;
+
+  function next() {
+    if (idx >= candidates.length) return;
+    const url = candidates[idx++];
+    loader.load(url, (gltf) => {
+      const model = gltf.scene;
+      const box = new THREE.Box3().setFromObject(model);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      const scale = targetHeight / Math.max(size.y, 0.01);
+      model.scale.setScalar(scale);
+
+      const box2 = new THREE.Box3().setFromObject(model);
+      const center = new THREE.Vector3();
+      box2.getCenter(center);
+      model.position.set(-center.x, -box2.min.y, -center.z);
+
+      onLoaded(model, gltf.animations || []);
+    }, undefined, next);
+  }
+  next();
+}
+
+function buildSCPs() {
+  scp096 = new THREE.Group();
+  const scaryLight = new THREE.PointLight(0xef4444, 1.8, 16);
+  scaryLight.position.set(0, 1.6, 0);
+  scp096.add(scaryLight);
+
+  // Компактный пропорциональный Скромник (рост 2.0 м)
+  fallback096 = new THREE.Group();
+  const paleMat = new THREE.MeshStandardMaterial({
+    color: 0xe2e8f0, roughness: 0.6
+  });
+  const darkMat = new THREE.MeshBasicMaterial({ color: 0x090d16 });
+
+  const torso = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.18, 0.14, 0.92, 8), paleMat
+  );
+  torso.position.y = 1.18;
+
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.19, 10, 10), paleMat
+  );
+  head.scale.set(0.85, 1.22, 0.9);
+  head.position.set(0, 1.82, 0.06);
+
+  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.03), darkMat);
+  eyeL.position.set(-0.06, 1.86, 0.21);
+  const eyeR = eyeL.clone();
+  eyeR.position.x = 0.06;
+
+  const mouth = new THREE.Mesh(
+    new THREE.BoxGeometry(0.1, 0.18, 0.08), darkMat
+  );
+  mouth.position.set(0, 1.72, 0.19);
+
+  fallback096.add(torso, head, eyeL, eyeR, mouth);
+  scp096.add(fallback096);
+  scene.add(scp096);
+
+  scp999 = new THREE.Group();
+  const glow999 = new THREE.PointLight(0xfb923c, 1.5, 12);
+  glow999.position.set(0, 1.2, 0);
+  scp999.add(glow999);
+
+  fallback999 = new THREE.Mesh(
+    new THREE.SphereGeometry(0.95, 14, 12),
+    new THREE.MeshStandardMaterial({
+      color: 0xf97316, emissive: 0xc2410c,
+      emissiveIntensity: 0.45, transparent: true, opacity: 0.88
+    })
+  );
+  fallback999.scale.set(1.25, 0.78, 1.25);
+  fallback999.position.y = 0.65;
+  scp999.add(fallback999);
+  scene.add(scp999);
+
+  // Загрузка твоих моделей (высота 096 уменьшена до 2.0 м)
+  tryLoadModel(
+    ['assets/scp-096.glb', 'assets/scp096.glb', 'assets/096.glb', 'assets/scp_096.glb'],
+    2.0,
+    (model, anims) => {
+      scp096.remove(fallback096);
+      scp096.add(model);
+      if (anims.length > 0) {
+        mixer096 = new THREE.AnimationMixer(model);
+        const clip = anims.find(a => /run|chase|walk/i.test(a.name)) || anims[0];
+        mixer096.clipAction(clip).play();
+      }
+    }
+  );
+
+  tryLoadModel(
+    ['assets/scp-999.glb', 'assets/scp999.glb', 'assets/999.glb', 'assets/scp_999.glb'],
+    1.3,
+    (model, anims) => {
+      scp999.remove(fallback999);
+      scp999.add(model);
+      if (anims.length > 0) {
+        mixer999 = new THREE.AnimationMixer(model);
+        mixer999.clipAction(anims[0]).play();
+      }
+    }
+  );
+}
+
+function buildRingSegment(idx, branch) {
+  const totalSegs = Math.floor(RING_LEN / SEG_LEN);
+  const wIdx = ((idx % totalSegs) + totalSegs) % totalSegs;
+  const key = `${branch}_${wIdx}`;
+  if (activeSegs.has(key)) return;
+
+  const s = (wIdx + 0.5) * SEG_LEN;
+  const spread = getForkSpread(s);
+  if (branch === 1 && spread < 0.15) return;
+
+  const fr = getFrameAtS(s, branch);
+  const sec = new THREE.Group();
+  sec.position.copy(fr.pos);
+  sec.lookAt(fr.pos.clone().add(fr.tangent));
+
+  const floor = new THREE.Mesh(geos.floor, floorMat);
+  floor.position.y = -0.3;
+  const rL = new THREE.Mesh(geos.rail, steelMat);
+  rL.position.set(-0.72, 0.16, 0);
+  const rR = new THREE.Mesh(geos.rail, steelMat);
+  rR.position.set(0.72, 0.16, 0);
+  sec.add(floor, rL, rR);
+
+  for (let z = -1.5; z <= 1.5; z += 1.0) {
+    const tie = new THREE.Mesh(geos.tie, woodMat);
+    tie.position.set(0, 0.05, z);
+    sec.add(tie);
+  }
+
+  scene.add(sec);
+  activeSegs.set(key, { mesh: sec, idx });
+}
+function buildSwitchLever(forkIdx) {
+  const numForks = Math.floor(RING_LEN / FORK_PERIOD);
+  const wf = ((forkIdx % numForks) + numForks) % numForks;
+  if (activeLevers.has(wf)) return;
+
+  const s = wf * FORK_PERIOD + 34;
+  const fr = getFrameAtS(s, -1);
+
+  const grp = new THREE.Group();
+  grp.position.copy(fr.pos)
+    .addScaledVector(fr.right, -2.5)
+    .addScaledVector(fr.up, 0.05);
+  grp.lookAt(grp.position.clone().add(fr.tangent));
+
+  const base = new THREE.Mesh(
+    new THREE.BoxGeometry(0.55, 0.25, 0.7), steelMat
+  );
+  base.position.y = 0.12;
+
+  const pivot = new THREE.Group();
+  pivot.position.y = 0.25;
+  const rod = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.03, 0.035, 1.15, 8), steelMat
+  );
+  rod.position.y = 0.55;
+  const ball = new THREE.Mesh(
+    new THREE.SphereGeometry(0.09, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0xef4444 })
+  );
+  ball.position.y = 1.12;
+  pivot.add(rod, ball);
+
+  const isRight = switchDir.get(wf) === 1;
+  pivot.rotation.z = isRight ? -0.55 : 0.55;
+
+  const lamp = new THREE.Mesh(
+    new THREE.SphereGeometry(0.22, 10, 10),
+    new THREE.MeshBasicMaterial({ color: isRight ? 0xf59e0b : 0x22c55e })
+  );
+  lamp.position.set(0, 1.55, 0);
+
+  grp.add(base, pivot, lamp);
+  scene.add(grp);
+  activeLevers.set(wf, { grp, pivot, lamp, forkIdx });
+}
+
+function updateStreamingRing() {
+  const centerS = inCart ? cartS : playerS;
+  const curIdx = Math.floor(centerS / SEG_LEN);
+  const minIdx = curIdx - 24;
+  const maxIdx = curIdx + 44;
+
+  for (let i = minIdx; i <= maxIdx; i++) {
+    buildRingSegment(i, -1);
+    buildRingSegment(i, 1);
+  }
+
+  for (const [key, item] of activeSegs.entries()) {
+    if (item.idx < minIdx - 6 || item.idx > maxIdx + 6) {
+      scene.remove(item.mesh);
+      activeSegs.delete(key);
+    }
+  }
+
+  const fMin = Math.floor((centerS - 80) / FORK_PERIOD);
+  const fMax = Math.floor((centerS + 160) / FORK_PERIOD);
+  for (let f = fMin; f <= fMax; f++) {
+    buildSwitchLever(f);
+  }
+  for (const [wf, lv] of activeLevers.entries()) {
+    if (lv.forkIdx < fMin - 1 || lv.forkIdx > fMax + 1) {
+      scene.remove(lv.grp);
+      activeLevers.delete(wf);
+    }
+  }
+}
+
+function toggleLever() {
+  for (const [wf, lv] of activeLevers.entries()) {
+    if (camera.position.distanceTo(lv.grp.position) < 55.0) {
+      const next = switchDir.get(wf) === 1 ? -1 : 1;
+      switchDir.set(wf, next);
+      lv.pivot.rotation.z = next === 1 ? -0.55 : 0.55;
+      lv.lamp.material.color.setHex(next === 1 ? 0xf59e0b : 0x22c55e);
+      if (conn && conn.open) {
+        conn.send({ sw: { wf, dir: next } });
+      }
+      return;
+    }
+  }
+}
+
+function releaseSCP999() {
+  if (!scp999Hugging) return;
+  scp999Hugging = false;
+  scp999S = playerS + 18;
+  scp999Branch = -playerBranch;
+}
+
+function toggleCartSeat() {
+  if (gameOver || !gameStarted) return;
+  if (inCart) {
+    inCart = false;
+    playerS = cartS;
+    playerBranch = cartBranch;
+    playerLat = -1.55;
+  } else if (camera.position.distanceTo(cartGroup.position) < 4.5) {
+    inCart = true;
+  }
+}
+
+function setupControls() {
+  renderer.domElement.addEventListener('mousedown', () => {
+    if (!gameStarted) return;
+    isDragging = true;
+    if (renderer.domElement.requestPointerLock) {
+      renderer.domElement.requestPointerLock();
+    }
+  });
+  window.addEventListener('mouseup', () => { isDragging = false; });
+
+  document.addEventListener('mousemove', (e) => {
+    if (!gameStarted || screamerActive) return;
+    if (document.pointerLockElement === renderer.domElement || isDragging) {
+      yaw -= e.movementX * 0.0025;
+      pitch = Math.max(-1.4, Math.min(1.4, pitch - e.movementY * 0.0025));
+      camera.rotation.order = 'YXZ';
+      camera.rotation.y = yaw;
+      camera.rotation.x = pitch;
+    }
+  });
+
+  renderer.domElement.addEventListener('touchstart', (e) => {
+    const t = e.touches[0];
+    lastTouchX = t.clientX;
+    lastTouchY = t.clientY;
+  });
+  renderer.domElement.addEventListener('touchmove', (e) => {
+    if (!gameStarted || screamerActive) return;
+    const t = e.touches[0];
+    yaw -= (t.clientX - lastTouchX) * 0.005;
+    pitch = Math.max(-1.4, Math.min(1.4, pitch - (t.clientY - lastTouchY) * 0.005));
+    lastTouchX = t.clientX;
+    lastTouchY = t.clientY;
+  });
+
+  const bGas = document.getElementById('btn-gas');
+  const bBrake = document.getElementById('btn-brake');
+  bGas.addEventListener('touchstart', (e) => { e.preventDefault(); touchGas = true; });
+  bGas.addEventListener('touchend', () => { touchGas = false; });
+  bBrake.addEventListener('touchstart', (e) => { e.preventDefault(); touchBrake = true; });
+  bBrake.addEventListener('touchend', () => { touchBrake = false; });
+
+  document.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+    if (!gameStarted) return;
+    if (e.code === 'KeyG') toggleLever();
+    if (e.code === 'KeyQ') releaseSCP999();
+    if (e.code === 'KeyF') toggleCartSeat();
+    if (e.code === 'KeyL') {
+      lampOn = !lampOn;
+      headLamp.visible = lampOn;
+    }
+  });
+  document.addEventListener('keyup', (e) => { keys[e.code] = false; });
+}
+
+function spawnReentryFire(pos, tangent, intensity) {
+  const count = Math.ceil(intensity * 4);
+  for (let i = 0; i < count; i++) {
+    const p = new THREE.Mesh(
+      geos.spark,
+      new THREE.MeshBasicMaterial({
+        color: Math.random() > 0.35 ? 0xf97316 : 0xfef08a
+      })
+    );
+    p.position.copy(pos).add(new THREE.Vector3(
+      (Math.random() - 0.5) * 1.6,
+      0.4 + Math.random() * 1.1,
+      (Math.random() - 0.5) * 1.6
+    ));
+    scene.add(p);
+    fireParticles.push({
+      mesh: p,
+      vel: tangent.clone()
+        .multiplyScalar(-12 - Math.random() * 14)
+        .add(new THREE.Vector3(0, 1 + Math.random() * 3, 0)),
+      life: 0.35
+    });
+  }
+}
+
+function startScreamer(lookedAtHim) {
+  if (screamerActive || gameOver) return;
+  screamerActive = true;
+  screamerTimer = 1.35;
+  playScreamerSound();
+  document.getElementById('screamer-fx').style.display = 'block';
+
+  setTimeout(() => {
+    gameOver = true;
+    document.getElementById('screamer-fx').style.display = 'none';
+    if (document.pointerLockElement) document.exitPointerLock();
+    document.getElementById('go-title').innerText = '💀 СКРОМНИК НАСТИГ ВАС!';
+    document.getElementById('go-desc').innerText =
+      `Проехано ${Math.floor(totalDist)} м (${laps} кругов). ` +
+      (lookedAtHim ? 'Вы посмотрели ему в лицо!' : 'Держите плазменную скорость!');
+    document.getElementById('gameover').style.display = 'flex';
+  }, 1350);
+}
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.1);
+  const time = clock.getElapsedTime();
+
+  if (mixer096) mixer096.update(dt * 1.4);
+  if (mixer999) mixer999.update(dt * 1.2);
+
+  if (!gameStarted) {
+    // Плавное вращение камеры в главном меню над рельсами
+    const mFr = getFrameAtS(25, -1);
+    camera.position.copy(mFr.pos)
+      .addScaledVector(mFr.up, 3.6)
+      .addScaledVector(mFr.right, Math.sin(time * 0.4) * 3.0);
+    camera.lookAt(mFr.pos.clone().addScaledVector(mFr.tangent, 12));
+    renderer.render(scene, camera);
+    return;
+  }
+
+  // Анимация 3D-скримера вплотную перед лицом игрока
+  if (screamerActive && !gameOver) {
+    screamerTimer -= dt;
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+    scp096.position.copy(camera.position)
+      .addScaledVector(forward, 1.15)
+      .add(new THREE.Vector3(
+        (Math.random() - 0.5) * 0.18,
+        -1.55 + (Math.random() - 0.5) * 0.18,
+        (Math.random() - 0.5) * 0.18
+      ));
+    scp096.lookAt(camera.position.x, scp096.position.y + 1.5, camera.position.z);
+
+    const scFx = document.getElementById('screamer-fx');
+    scFx.style.opacity = Math.sin(time * 55) > 0 ? '0.95' : '0.35';
+    camera.position.x += (Math.random() - 0.5) * 0.25;
+    camera.position.y += (Math.random() - 0.5) * 0.25;
+    renderer.render(scene, camera);
+    return;
+  }
+
+  if (keys['ArrowLeft']) yaw += 2.0 * dt;
+  if (keys['ArrowRight']) yaw -= 2.0 * dt;
+  camera.rotation.order = 'YXZ';
+  camera.rotation.y = yaw;
+  camera.rotation.x = pitch;
+
+  if (!gameOver) {
+    const wf = Math.floor(wrapS(cartS) / FORK_PERIOD);
+    const loc = wrapS(cartS) % FORK_PERIOD;
+    if (loc >= 30 && loc <= 46) {
+      cartBranch = switchDir.get(wf) === 1 ? 1 : -1;
+    }
+
+    const cFr = getFrameAtS(cartS, cartBranch);
+    cartVel += (-cFr.tangent.y * 16.0) * dt;
+
+    if (inCart) {
+      if (keys['KeyW'] || keys['ArrowUp'] || touchGas) cartVel += 18.5 * dt;
+      if (keys['KeyS'] || keys['ArrowDown'] || touchBrake) cartVel -= 22.0 * dt;
+      if (keys['Space']) cartVel *= Math.pow(0.12, dt);
+    }
+
+    cartVel *= Math.pow(0.91, dt);
+    cartVel = Math.max(-35, Math.min(MAX_VEL, cartVel));
+
+    const prevS = cartS;
+    cartS += cartVel * dt;
+    totalDist += Math.max(0, cartS - prevS);
+    laps = Math.floor(totalDist / RING_LEN);
+
+    const upCFr = getFrameAtS(cartS, cartBranch);
+    cartGroup.position.copy(upCFr.pos).addScaledVector(upCFr.up, 0.14);
+    cartGroup.lookAt(cartGroup.position.clone().add(upCFr.tangent));
+    wheels.forEach(w => { w.rotation.x += (cartVel * dt) / 0.23; });
+
+    if (conn && conn.open) {
+      conn.send({
+        s: cartS, br: cartBranch, vel: cartVel,
+        s096: isHost ? scp096S : undefined
+      });
+    }
+    if (peerState && peerCartGroup.visible) {
+      const pFr = getFrameAtS(peerState.s, peerState.br);
+      peerCartGroup.position.copy(pFr.pos).addScaledVector(pFr.up, 0.14);
+      peerCartGroup.lookAt(peerCartGroup.position.clone().add(pFr.tangent));
+      peerWheels.forEach(w => { w.rotation.x += (peerState.vel * dt) / 0.23; });
+    }
+
+    const speedRatio = Math.max(0, (Math.abs(cartVel) - 48) / (MAX_VEL - 48));
+    const reentryEl = document.getElementById('reentry-fx');
+    const heatBadge = document.getElementById('heat-badge');
+
+    if (speedRatio > 0.05) {
+      plasmaCone.material.opacity =
+        speedRatio * (0.55 + Math.sin(time * 40) * 0.15);
+      plasmaCone.scale.set(
+        1 + Math.sin(time * 30) * 0.06,
+        1 + speedRatio * 0.4,
+        1
+      );
+      reentryEl.style.opacity = (speedRatio * 0.85).toFixed(2);
+      heatBadge.style.display = 'block';
+      spawnReentryFire(cartGroup.position, upCFr.tangent, speedRatio);
+      shakeTime = Math.max(shakeTime, 0.06);
+    } else {
+      plasmaCone.material.opacity = 0;
+      reentryEl.style.opacity = '0';
+      heatBadge.style.display = 'none';
+    }
+
+    if (inCart) {
+      playerS = cartS;
+      playerBranch = cartBranch;
+      const targetFov = 75 + Math.min(28, Math.abs(cartVel) * 0.4);
+      camera.fov += (targetFov - camera.fov) * 6 * dt;
+      camera.updateProjectionMatrix();
+
+      const bump = Math.sin(cartS * 3.2) *
+        Math.min(0.05, Math.abs(cartVel) * 0.0008);
+      camera.position.copy(upCFr.pos)
+        .addScaledVector(upCFr.up, 1.85 + bump);
+    } else {
+      const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+      const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+      const move = new THREE.Vector3();
+      if (keys['KeyW'] || keys['ArrowUp'] || touchGas) move.add(forward);
+      if (keys['KeyS'] || keys['ArrowDown'] || touchBrake) move.sub(forward);
+      if (keys['KeyA']) move.sub(right);
+      if (keys['KeyD']) move.add(right);
+      if (move.lengthSq() > 0) move.normalize();
+
+      const pFr = getFrameAtS(playerS, playerBranch);
+      const flatTan = pFr.tangent.clone().setY(0).normalize();
+      const flatRight = pFr.right.clone().setY(0).normalize();
+      playerS += move.dot(flatTan) * 9 * dt;
+      playerLat = Math.max(
+        -3.3, Math.min(3.3, playerLat + move.dot(flatRight) * 9 * dt)
+      );
+
+      const cur = getFrameAtS(playerS, playerBranch);
+      camera.position.copy(cur.pos)
+        .addScaledVector(cur.right, playerLat)
+        .addScaledVector(cur.up, 2.0);
+    }
+
+    const gap096 = ringDelta(scp096S, cartS);
+    if (gap096 > 140) scp096S = cartS - 110;
+
+    const to096 = scp096.position.clone().sub(camera.position).normalize();
+    const lookDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+    const isLookingAt096 = lookDir.dot(to096) > 0.75 && gap096 < 95;
+
+    const speed096 = isLookingAt096 ? 66 : 44;
+    scp096S += speed096 * dt;
+
+    const f096 = getFrameAtS(scp096S, cartBranch);
+    const runBounce = Math.abs(Math.sin(time * 16)) * 0.22;
+    scp096.position.copy(f096.pos).addScaledVector(f096.up, runBounce);
+    scp096.lookAt(scp096.position.clone().add(f096.tangent));
+    scp096.rotateZ(Math.sin(time * 16) * 0.08);
+    scp096.rotateX(isLookingAt096 ? 0.22 : 0.1);
+
+    if (Math.abs(ringDelta(scp096S, playerS)) < 2.6) {
+      startScreamer(isLookingAt096);
+    }
+
+    if (scp999Hugging) {
+      scp999S = playerS;
+      scp999Branch = playerBranch;
+      const cuddlePulse = 1 + Math.sin(time * 10) * 0.1;
+
+      if (inCart) {
+        scp999.position.copy(upCFr.pos)
+          .addScaledVector(upCFr.right, 0.52)
+          .addScaledVector(upCFr.up, 0.55 + Math.sin(time * 8) * 0.05);
+        scp999.lookAt(scp999.position.clone().add(upCFr.tangent));
+        scp999.rotateY(-0.55);
+      } else {
+        const curP = getFrameAtS(playerS, playerBranch);
+        scp999.position.copy(curP.pos)
+          .addScaledVector(curP.right, playerLat + 0.75)
+          .addScaledVector(curP.up, 0.15);
+        scp999.lookAt(camera.position.x, scp999.position.y, camera.position.z);
+      }
+      scp999.scale.set(0.72 * cuddlePulse, 0.78 / cuddlePulse, 0.72 * cuddlePulse);
+    } else {
+      scp999S += 14 * dt;
+      if (ringDelta(cartS, scp999S) < -40) {
+        scp999S = cartS + 180;
+        scp999Branch = Math.random() > 0.5 ? 1 : -1;
+      }
+      const f999 = getFrameAtS(scp999S, scp999Branch);
+      const hop999 = Math.abs(Math.sin(time * 6)) * 0.85;
+      const squish = 1 + Math.sin(time * 12) * 0.16;
+      scp999.position.copy(f999.pos).addScaledVector(f999.up, hop999);
+      scp999.lookAt(scp999.position.clone().add(f999.tangent));
+      scp999.scale.set(2 - squish * 0.85, squish, 2 - squish * 0.85);
+
+      if (playerBranch === scp999Branch &&
+          Math.abs(ringDelta(playerS, scp999S)) < 3.0) {
+        scp999Hugging = true;
+      }
+    }
+
+    updateStreamingRing();
+
+    document.getElementById('speed-val').innerText =
+      Math.round(Math.abs(cartVel) * 2.2);
+    document.getElementById('laps').innerText = laps;
+    document.getElementById('dist-m').innerText = Math.floor(totalDist);
+    document.getElementById('branch-name').innerText =
+      cartBranch === -1 ? 'Левый путь' : 'Правый путь';
+    document.getElementById('dist-096').innerText =
+      `${Math.max(0, Math.round(ringDelta(scp096S, cartS)))} м`;
+
+    if (scp999Hugging) {
+      document.getElementById('dist-999').innerText = 'обнимает [Й]';
+      document.getElementById('dist-999').style.color = '#4ade80';
+    } else {
+      const d999 = Math.round(ringDelta(cartS, scp999S));
+      document.getElementById('dist-999').innerText =
+        d999 > 0 ? `${d999} м (${scp999Branch === -1 ? 'Л' : 'П'})` : 'сзади';
+      document.getElementById('dist-999').style.color = '#fb923c';
+    }
+  }
+
+  for (let i = fireParticles.length - 1; i >= 0; i--) {
+    const fp = fireParticles[i];
+    fp.mesh.position.addScaledVector(fp.vel, dt);
+    fp.life -= dt;
+    if (fp.life <= 0) {
+      scene.remove(fp.mesh);
+      fireParticles.splice(i, 1);
+    }
+  }
+
+  if (shakeTime > 0) {
+    shakeTime -= dt;
+    camera.position.x += (Math.random() - 0.5) * 0.16;
+    camera.position.y += (Math.random() - 0.5) * 0.16;
+  }
+
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', () => {
+  if (!camera || !renderer) return;
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+startEngine();
+</script>
+</body>
+</html>
