@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Битва Застав 3D — Реалистичное издание</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body { overflow: hidden; background: #0f172a; color: #f8fafc; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    .screen {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: radial-gradient(circle at center, rgba(15, 23, 42, 0.78), rgba(2, 6, 23, 0.94));
+      backdrop-filter: blur(4px); z-index: 10;
+    }
+    .hidden { display: none !important; }
+    h1 {
+      font-size: 44px; letter-spacing: 3px; text-transform: uppercase;
+      color: #fbbf24; text-shadow: 0 4px 24px rgba(251, 191, 36, 0.5); margin-bottom: 8px;
+    }
+    .subtitle { color: #cbd5e1; font-size: 15px; margin-bottom: 22px; }
+    .btn {
+      background: linear-gradient(180deg, #2563eb, #1d4ed8);
+      color: #fff; border: 1px solid #60a5fa; border-radius: 10px;
+      padding: 13px 28px; font-size: 15px; font-weight: bold; cursor: pointer;
+      min-width: 260px; margin: 6px; transition: 0.15s; box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+    }
+    .btn:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.14); }
+    .btn:disabled { background: #334155; border-color: #475569; color: #94a3b8; cursor: not-allowed; opacity: 0.7; }
+    .btn-green { background: linear-gradient(180deg, #16a34a, #15803d); border-color: #4ade80; }
+    .btn-amber { background: linear-gradient(180deg, #d97706, #b45309); border-color: #fbbf24; }
+    .btn-purple { background: linear-gradient(180deg, #7c3aed, #6d28d9); border-color: #c4b5fd; }
+    .btn-red { background: linear-gradient(180deg, #dc2626, #b91c1c); border-color: #f87171; }
+    .btn-sm { padding: 8px 14px; min-width: auto; font-size: 13px; margin: 3px; }
+    .speed-group { display: flex; gap: 10px; margin: 10px 0 20px; }
+    .speed-btn.active { background: #fbbf24; color: #0f172a; border-color: #fef08a; }
+    .top-bar {
+      position: absolute; top: 16px; left: 20px; right: 20px;
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(15, 23, 42, 0.9); padding: 10px 20px; border-radius: 12px;
+      border: 1px solid #475569;
+    }
+    .gold-badge { font-size: 20px; font-weight: bold; color: #fbbf24; }
+    .wave-badge { font-size: 17px; font-weight: bold; color: #38bdf8; }
+    .cards { display: flex; gap: 16px; margin: 16px 0; flex-wrap: wrap; justify-content: center; }
+    .card {
+      background: rgba(30, 41, 59, 0.94); border: 2px solid #475569; border-radius: 14px;
+      width: 225px; padding: 16px; text-align: center;
+      display: flex; flex-direction: column; justify-content: space-between;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.6);
+    }
+    .card.locked { border-color: #334155; opacity: 0.75; }
+    .card-icon { font-size: 40px; margin-bottom: 6px; }
+    .card-title { font-size: 18px; font-weight: bold; color: #f8fafc; margin-bottom: 5px; }
+    .card-stats { font-size: 12px; color: #cbd5e1; line-height: 1.45; margin-bottom: 10px; }
+    .card-count {
+      background: #0f172a; color: #38bdf8; font-weight: bold;
+      padding: 5px; border-radius: 8px; margin-bottom: 10px; font-size: 13px;
+    }
+    #hud { pointer-events: none; position: absolute; inset: 0; z-index: 5; }
+    #hud > * { pointer-events: auto; }
+    .hud-top {
+      position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.88); padding: 9px 20px; border-radius: 12px;
+      border: 1px solid #475569; text-align: center; min-width: 480px;
+    }
+    .hud-title { font-weight: bold; color: #fbbf24; font-size: 15px; }
+    .hud-hint { font-size: 12px; color: #cbd5e1; margin-top: 3px; }
+    .tactic-tip {
+      margin-top: 6px; padding: 6px 12px; border-radius: 8px;
+      background: rgba(217, 119, 6, 0.25); border: 1px solid #fbbf24;
+      color: #fde68a; font-size: 12px; font-weight: bold;
+    }
+    .hud-bottom {
+      position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;
+      background: rgba(15, 23, 42, 0.92); padding: 10px 16px; border-radius: 14px;
+      border: 1px solid #475569; box-shadow: 0 8px 30px rgba(0,0,0,0.7); max-width: 96vw;
+    }
+    .unit-pick {
+      background: #1e293b; border: 2px solid #475569; color: #fff;
+      padding: 8px 12px; border-radius: 10px; cursor: pointer; font-weight: bold; font-size: 13px;
+      display: flex; align-items: center; gap: 5px; transition: 0.15s;
+    }
+    .unit-pick.selected { border-color: #fbbf24; background: #334155; box-shadow: 0 0 12px rgba(251,191,36,0.45); }
+    .unit-pick:disabled { opacity: 0.4; cursor: not-allowed; }
+    .modal-box {
+      background: #1e293b; border: 2px solid #fbbf24; border-radius: 16px;
+      padding: 28px 36px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.85);
+      max-width: 500px; width: 92%;
+    }
+    .save-input {
+      width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid #60a5fa;
+      background: #0f172a; color: #fff; font-size: 15px; margin: 12px 0; outline: none;
+      user-select: text;
+    }
+    .save-list { max-height: 210px; overflow-y: auto; margin: 10px 0; text-align: left; }
+    .save-item {
+      display: flex; justify-content: space-between; align-items: center;
+      background: #0f172a; border: 1px solid #334155; padding: 10px 12px;
+      border-radius: 8px; margin-bottom: 8px; font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+<div id="screen-menu" class="screen">
+    <h1>БИТВА ЗАСТАВ 3D</h1>
+    <div class="subtitle">Трёхмерные тактические сражения, полки и сохранения</div>
+    <button class="btn btn-green" onclick="SFX.click(); openCamp()">⚔ ИГРАТЬ</button>
+    <button class="btn btn-purple" onclick="SFX.click(); openLoadModal()">📂 ЗАГРУЗИТЬ ДРУЖИНУ</button>
+    <button class="btn" onclick="SFX.click(); showScreen('screen-settings')">⚙ НАСТРОЙКИ</button>
+  </div>
+
+  <div id="screen-settings" class="screen hidden">
+    <h1>НАСТРОЙКИ</h1>
+    <div class="subtitle" style="margin-bottom:6px;">Скорость течения боя</div>
+    <div class="speed-group">
+      <button class="btn btn-sm speed-btn active" onclick="SFX.click(); setSpeed(1, this)">1x</button>
+      <button class="btn btn-sm speed-btn" onclick="SFX.click(); setSpeed(1.5, this)">1.5x</button>
+      <button class="btn btn-sm speed-btn" onclick="SFX.click(); setSpeed(2, this)">2x</button>
+    </div>
+    <div class="subtitle" style="margin-bottom:6px;">Звук и негромкая музыка</div>
+    <div class="speed-group">
+      <button class="btn btn-sm speed-btn active" id="btn-music-toggle" onclick="SFX.toggleMusic(this)">🎵 Музыка: ВКЛ</button>
+      <button class="btn btn-sm speed-btn active" id="btn-sfx-toggle" onclick="SFX.toggleSfx(this)">🔊 Звуки: ВКЛ</button>
+    </div>
+    <button class="btn" onclick="SFX.click(); showScreen('screen-menu')">⬅ НАЗАД</button>
+  </div>
+
+  <div id="screen-camp" class="screen hidden">
+    <div class="top-bar">
+      <button class="btn btn-sm" onclick="SFX.click(); showScreen('screen-menu')">⬅ В МЕНЮ</button>
+      <div class="wave-badge" id="camp-wave">Сражение #1</div>
+      <div class="gold-badge">💰 <span id="camp-gold">50</span></div>
+    </div>
+    <h2 style="color:#fbbf24; letter-spacing:1px;">3D-ЛАГЕРЬ И НАЙМ ДРУЖИНЫ</h2>
+    <div class="subtitle" style="margin-bottom:8px;">Нанимай воинов и формируй полки</div>
+    <div class="cards" id="shop-cards"></div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center;">
+      <button class="btn btn-purple" onclick="SFX.click(); openLoadModal()">📂 ЗАГРУЗИТЬ СОХРАНЕНИЕ</button>
+      <button class="btn btn-amber" style="font-size:17px;" onclick="SFX.click(); startDeploy()">⚔ НА ПОЛЕ БИТВЫ</button>
+    </div>
+  </div>
+
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="hud-title" id="hud-phase">РАССТАНОВКА ДРУЖИНЫ</div>
+      <div class="hud-hint" id="hud-hint">ЛКМ — поставить | ПКМ по бойцу — убрать | Зажать ЛКМ Командиром — обвести полк</div>
+      <div class="tactic-tip hidden" id="tactic-tip"></div>
+    </div>
+
+    <div class="hud-bottom" id="deploy-controls">
+      <button class="btn btn-sm" onclick="SFX.click(); backToCamp()">⬅ В ЛАГЕРЬ</button>
+      <button class="unit-pick selected" id="pick-sword" onclick="SFX.click(); selectType('sword')">🗡 Мечник (<span id="rem-sword">1</span>)</button>
+      <button class="unit-pick" id="pick-archer" onclick="SFX.click(); selectType('archer')">🏹 Лучник (<span id="rem-archer">0</span>)</button>
+      <button class="unit-pick" id="pick-hero" onclick="SFX.click(); selectType('hero')">🐎 Богатырь (<span id="rem-hero">0</span>)</button>
+      <button class="unit-pick" id="pick-commander" onclick="SFX.click(); selectType('commander')">🚩 Командир (<span id="rem-commander">0</span>)</button>
+      <button class="unit-pick hidden" id="pick-lasso" onclick="SFX.click(); selectType('lasso')">⭕ Обвести полк</button>
+      <button class="btn btn-sm btn-purple hidden" id="btn-save-deploy" onclick="SFX.click(); openSaveModal()">💾 СОХРАНИТЬ</button>
+      <button class="btn btn-sm btn-green" id="btn-fight" onclick="beginBattle()">🔥 В БОЙ!</button>
+    </div>
+
+    <div class="hud-bottom hidden" id="battle-controls">
+      <div style="font-weight:bold; color:#38bdf8; padding:0 12px;" id="battle-status">Идёт сражение...</div>
+    </div>
+  </div>
+
+  <div id="screen-result" class="screen hidden">
+    <div class="modal-box">
+      <h1 id="res-title" style="font-size:36px;">ПОБЕДА!</h1>
+      <div id="res-desc" class="subtitle" style="margin:12px 0 22px;">Награда получена</div>
+      <button class="btn btn-amber" onclick="SFX.click(); finishBattle()">В МАГАЗИН</button>
+    </div>
+  </div>
+
+  <div id="modal-save" class="screen hidden" style="z-index:20;">
+    <div class="modal-box">
+      <h2 style="color:#fbbf24;">💾 СОХРАНИТЬ ДРУЖИНУ И ПОЛКИ</h2>
+      <div class="subtitle" style="margin:8px 0;">Сохраняет только твоих воинов, их координаты и полки</div>
+      <input type="text" id="save-name-input" class="save-input" placeholder="Введи название сохранения..." maxlength="28">
+      <div>
+        <button class="btn btn-sm btn-green" onclick="confirmSave()">СОХРАНИТЬ</button>
+        <button class="btn btn-sm btn-red" onclick="closeModals()">ОТМЕНА</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-load" class="screen hidden" style="z-index:20;">
+    <div class="modal-box">
+      <h2 style="color:#c4b5fd;">📂 СОХРАНЁННЫЕ ДРУЖИНЫ</h2>
+      <div class="save-list" id="save-list-container"></div>
+      <button class="btn btn-sm btn-red" onclick="closeModals()">ЗАКРЫТЬ</button>
+    </div>
+  </div>
+<script>
+    const SFX = {
+      ctx: null, musicOn: true, sfxOn: true, bgmTimer: null, step: 0,
+      lastStepTime: 0, lastHoofTime: 0,
+
+      init() {
+        if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+      },
+      toggleMusic(btn) {
+        this.musicOn = !this.musicOn;
+        btn.innerText = this.musicOn ? '🎵 Музыка: ВКЛ' : '🎵 Музыка: ВЫКЛ';
+        btn.classList.toggle('active', this.musicOn);
+        if (this.musicOn) this.startMusic(); else this.stopMusic();
+      },
+      toggleSfx(btn) {
+        this.sfxOn = !this.sfxOn;
+        btn.innerText = this.sfxOn ? '🔊 Звуки: ВКЛ' : '🔊 Звуки: ВЫКЛ';
+        btn.classList.toggle('active', this.sfxOn);
+        if (this.sfxOn) this.click();
+      },
+      tone(freq, type, dur, vol, slideTo = null, delay = 0) {
+        if (!this.sfxOn) return;
+        this.init();
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + dur);
+      },
+      noise(dur, vol, filterFreq = 1200, filterType = 'bandpass', delay = 0) {
+        if (!this.sfxOn) return;
+        this.init();
+        const now = this.ctx.currentTime + delay;
+        const bufSize = Math.floor(this.ctx.sampleRate * dur);
+        const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+        const src = this.ctx.createBufferSource(); src.buffer = buf;
+        const filter = this.ctx.createBiquadFilter(); filter.type = filterType; filter.frequency.value = filterFreq;
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(vol, now); gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+        src.connect(filter); filter.connect(gain); gain.connect(this.ctx.destination);
+        src.start(now);
+      },
+      click() { this.tone(560, 'sine', 0.06, 0.09, 720); },
+      removeUnit() { this.tone(420, 'sine', 0.09, 0.1, 240); },
+      regiment() { this.tone(440, 'triangle', 0.12, 0.14, 587); this.tone(659, 'triangle', 0.2, 0.14, 880, 0.08); },
+      coin() { this.tone(1046, 'sine', 0.09, 0.12); this.tone(1318, 'sine', 0.2, 0.12, null, 0.07); },
+      place() { this.noise(0.08, 0.14, 380, 'lowpass'); this.tone(150, 'sine', 0.11, 0.16, 75); },
+      horn() { this.tone(110, 'sawtooth', 0.9, 0.12, 146.8); this.tone(146.8, 'sawtooth', 0.75, 0.11, 144, 0.18); },
+      swordHit() { this.noise(0.11, 0.18, 3400, 'highpass'); this.tone(1480, 'triangle', 0.16, 0.09, 920); this.tone(2350, 'sine', 0.22, 0.07, 1650); },
+      heroHit() { this.noise(0.18, 0.24, 1800, 'bandpass'); this.tone(980, 'sawtooth', 0.22, 0.1, 420); this.tone(115, 'sine', 0.24, 0.2, 42); },
+      bowShoot() { this.tone(340, 'triangle', 0.09, 0.11, 110); this.noise(0.16, 0.11, 2800, 'bandpass', 0.02); },
+      arrowHit() { this.noise(0.07, 0.14, 900, 'lowpass'); this.tone(190, 'sine', 0.08, 0.12, 75); },
+      footstep(nowMs) { if (this.sfxOn && nowMs - this.lastStepTime >= 165) { this.lastStepTime = nowMs; this.noise(0.045, 0.055, 320 + Math.random() * 90, 'lowpass'); } },
+      horseHoof(nowMs) { if (this.sfxOn && nowMs - this.lastHoofTime >= 140) { this.lastHoofTime = nowMs; this.tone(125 + Math.random() * 20, 'sine', 0.06, 0.09, 52); this.noise(0.04, 0.07, 520, 'lowpass'); } },
+      victory() { [293.66, 369.99, 440.00, 587.33].forEach((f, i) => this.tone(f, 'triangle', 0.36, 0.13, null, i * 0.13)); },
+      defeat() { [293.66, 261.63, 220.00, 146.83].forEach((f, i) => this.tone(f, 'sawtooth', 0.38, 0.1, null, i * 0.17)); },
+      startMusic() {
+        if (this.bgmTimer || !this.musicOn) return;
+        const melody = [293.66, 349.23, 440.00, 392.00, 349.23, 329.63, 293.66, 220.00];
+        const bass = [146.83, 146.83, 174.61, 174.61, 130.81, 130.81, 146.83, 110.00];
+        this.bgmTimer = setInterval(() => {
+          if (!this.musicOn) return;
+          this.init();
+          const idx = this.step % melody.length; const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator(); const gain = this.ctx.createGain();
+          osc.type = 'sine'; osc.frequency.setValueAtTime(melody.at(idx), now);
+          gain.gain.setValueAtTime(0.022, now); gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.55);
+          osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now); osc.stop(now + 0.56);
+          if (this.step % 2 === 0) {
+            const bOsc = this.ctx.createOscillator(); const bGain = this.ctx.createGain();
+            bOsc.type = 'triangle'; bOsc.frequency.setValueAtTime(bass.at(idx), now);
+            bGain.gain.setValueAtTime(0.018, now); bGain.gain.exponentialRampToValueAtTime(0.0005, now + 0.9);
+            bOsc.connect(bGain); bGain.connect(this.ctx.destination); bOsc.start(now); bOsc.stop(now + 0.92);
+          }
+          this.step++;
+        }, 480);
+      },
+      stopMusic() { if (this.bgmTimer) { clearInterval(this.bgmTimer); this.bgmTimer = null; } }
+    };
+
+    const UNIT_DEFS = {
+      sword: { name: 'Мечник', icon: '🗡', cost: 35, unlockBattle: 1, hp: 110, dmg: 18, range: 1.55, speed: 3.4, cd: 1.05, desc: 'Ратник в кольчуге и шишаке со щитом' },
+      archer: { name: 'Лучник', icon: '🏹', cost: 50, unlockBattle: 3, hp: 65, dmg: 16, range: 11.5, speed: 3.0, cd: 1.4, desc: 'Стрелок с колчаном (с 3 сражения)' },
+      hero: { name: 'Богатырь', icon: '🐎', cost: 110, unlockBattle: 7, hp: 300, dmg: 45, range: 2.25, speed: 5.0, cd: 1.2, desc: 'Витязь на коне с двуручником (с 7)' },
+      commander: { name: 'Командир', icon: '🚩', cost: 140, unlockBattle: 15, hp: 190, dmg: 26, range: 1.85, speed: 3.8, cd: 1.0, desc: 'Обводит полки в круг (с 15 сражения)' }
+    };
+
+    const REGIMENT_COLORS = [0x38bdf8, 0xfbbf24, 0x4ade80, 0xf472b6, 0xa78bfa, 0xfb923c];
+
+    const state = {
+      gold: 50, battleNum: 1, consecutiveLosses: 0, gameSpeed: 1,
+      roster: { sword: 1, archer: 0, hero: 0, commander: 0 },
+      remainingToPlace: { sword: 0, archer: 0, hero: 0, commander: 0 },
+      selectedType: 'sword', phase: 'MENU',
+      units: new Array(), arrows: new Array(), particles: new Array(), torches: new Array(),
+      nextRegimentId: 1, lassoPoints: new Array(), lassoLine: null, isDrawingLasso: false,
+      shake: 0, zoom: 1.0
+    };
+let scene, camera, renderer, deployZoneMesh, raycaster, mouse;
+    const camTarget = { x: 0, z: 0 };
+
+    function showScreen(id) {
+      ['screen-menu', 'screen-settings', 'screen-camp', 'screen-result'].forEach(s => {
+        document.getElementById(s).classList.add('hidden');
+      });
+      document.getElementById('hud').classList.add('hidden');
+      if (id) document.getElementById(id).classList.remove('hidden');
+    }
+
+    function setSpeed(val, btn) {
+      state.gameSpeed = val;
+      document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    function buildFortressEnvironment() {
+      const logMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
+      const tipMat = new THREE.MeshStandardMaterial({ color: 0x7c4d2b, roughness: 0.8 });
+
+      for (let x = -18; x <= 18; x += 0.9) {
+        [-13.6, 13.6].forEach(z => {
+          const h = 2.1 + Math.sin(x * 3 + z) * 0.25;
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, h, 7), logMat);
+          post.position.set(x, h / 2, z); post.castShadow = true; scene.add(post);
+          const tip = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.55, 7), tipMat);
+          tip.position.set(x, h + 0.25, z); scene.add(tip);
+        });
+      }
+
+      const towerCoords = [
+        { x: -18, z: -13.5, color: 0x2563eb }, { x: -18, z: 13.5, color: 0x2563eb },
+        { x: 18, z: -13.5, color: 0xdc2626 }, { x: 18, z: 13.5, color: 0xdc2626 }
+      ];
+
+      towerCoords.forEach(tc => {
+        const tower = new THREE.Group();
+        const base = new THREE.Mesh(new THREE.BoxGeometry(2.6, 4.8, 2.6), logMat);
+        base.position.y = 2.4; base.castShadow = true; tower.add(base);
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(2.3, 2.2, 4), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+        roof.position.y = 5.9; roof.rotation.y = Math.PI / 4; tower.add(roof);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.4), tipMat);
+        pole.position.y = 7.6; tower.add(pole);
+        const banner = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.65, 0.06), new THREE.MeshStandardMaterial({ color: tc.color }));
+        banner.position.set(tc.x < 0 ? 0.55 : -0.55, 8.3, 0); tower.add(banner);
+        tower.position.set(tc.x, 0, tc.z); scene.add(tower);
+
+        const fireX = tc.x < 0 ? tc.x + 2.3 : tc.x - 2.3;
+        const fireZ = tc.z < 0 ? tc.z + 1.8 : tc.z - 1.8;
+        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.1, 7), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+        flame.position.set(fireX, 0.55, fireZ); scene.add(flame);
+        const pLight = new THREE.PointLight(0xfb923c, 0.9, 9);
+        pLight.position.set(fireX, 1.3, fireZ); scene.add(pLight);
+        state.torches.push({ flame, light: pLight, offset: Math.random() * 10 });
+      });
+
+      const road = new THREE.Mesh(new THREE.PlaneGeometry(36, 4.2), new THREE.MeshStandardMaterial({ color: 0x4b4237 }));
+      road.rotation.x = -Math.PI / 2; road.position.y = 0.008; road.receiveShadow = true; scene.add(road);
+    }
+function pointInPolygon(pt, vs) {
+      let inside = false;
+      for (let i = 0, j = vs.length - 1; i < vs.length; j = i++) {
+        const p1 = vs.at(i), p2 = vs.at(j);
+        const intersect = ((p1.z > pt.z) !== (p2.z > pt.z)) &&
+          (pt.x < (p2.x - p1.x) * (pt.z - p1.z) / ((p2.z - p1.z) || 0.0001) + p1.x);
+        if (intersect) inside = !inside;
+      }
+      return inside;
+    }
+
+    function updateLassoVisual() {
+      if (state.lassoLine) { scene.remove(state.lassoLine); state.lassoLine = null; }
+      if (state.lassoPoints.length < 2) return;
+      const pts = state.lassoPoints.map(p => new THREE.Vector3(p.x, 0.15, p.z));
+      state.lassoLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xfbbf24 }));
+      scene.add(state.lassoLine);
+    }
+
+    function finishLassoSelection() {
+      if (state.lassoPoints.length >= 3) {
+        const selected = state.units.filter(u => u.team === 'player' && pointInPolygon(u.mesh.position, state.lassoPoints));
+        if (selected.length > 0) {
+          const regId = state.nextRegimentId++;
+          const colorHex = REGIMENT_COLORS.at((regId - 1) % REGIMENT_COLORS.length);
+          selected.forEach(u => setUnitRegiment(u, regId, colorHex));
+          SFX.regiment();
+          document.getElementById('hud-hint').innerText = `✅ Сформирован Полк #${regId} (${selected.length} бойцов)!`;
+        }
+      }
+      state.lassoPoints = new Array();
+      updateLassoVisual();
+    }
+
+    function setUnitRegiment(u, regId, colorHex) {
+      u.regimentId = regId;
+      if (u.ringMesh) { u.ringMesh.material.color.setHex(colorHex); u.ringMesh.visible = true; }
+    }
+
+    function init3D() {
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x1e293b);
+      scene.fog = new THREE.Fog(0x1e293b, 38, 92);
+      camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 150);
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      document.body.appendChild(renderer.domElement);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+      const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.95);
+      dirLight.position.set(16, 28, 18); dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 2048; dirLight.shadow.mapSize.height = 2048;
+      scene.add(dirLight);
+
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(38, 28), new THREE.MeshStandardMaterial({ color: 0x2f5233 }));
+      ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+      buildFortressEnvironment();
+
+      deployZoneMesh = new THREE.Mesh(new THREE.PlaneGeometry(14.5, 23), new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.26, side: THREE.DoubleSide }));
+      deployZoneMesh.rotation.x = -Math.PI / 2; deployZoneMesh.position.set(-8.8, 0.03, 0); deployZoneMesh.visible = false;
+      scene.add(deployZoneMesh);
+
+      raycaster = new THREE.Raycaster(); mouse = new THREE.Vector2();
+      window.addEventListener('contextmenu', e => { if (e.target.tagName === 'CANVAS') e.preventDefault(); });
+      setupPointerControls();
+      animate(performance.now());
+    }
+function setupPointerControls() {
+      window.addEventListener('pointerdown', (e) => {
+        if (state.phase !== 'DEPLOY' || e.target.tagName !== 'CANVAS') return;
+        mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+        mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+
+        if (e.button === 2) {
+          const hitUnits = raycaster.intersectObjects(state.units.filter(u => u.team === 'player').map(u => u.mesh), true);
+          if (hitUnits.length > 0) {
+            let obj = hitUnits.at(0).object;
+            while (obj.parent && obj.parent !== scene) obj = obj.parent;
+            const idx = state.units.findIndex(u => u.mesh === obj && u.team === 'player');
+            if (idx !== -1) {
+              const rem = state.units.at(idx);
+              state.remainingToPlace[rem.type]++;
+              spawnSparks(rem.mesh.position.x, 0.8, rem.mesh.position.z, 0xf87171, 8);
+              scene.remove(rem.mesh); state.units.splice(idx, 1);
+              SFX.removeUnit(); updateDeployHUD();
+            }
+          }
+          return;
+        }
+
+        if (e.button === 0) {
+          const hits = raycaster.intersectObject(deployZoneMesh);
+          if (hits.length > 0) {
+            const pt = hits.at(0).point;
+            if (state.selectedType === 'lasso' && state.units.some(u => u.team === 'player' && u.type === 'commander')) {
+              state.isDrawingLasso = true;
+              state.lassoPoints = [{ x: pt.x, z: pt.z }];
+              updateLassoVisual(); return;
+            }
+            const t = state.selectedType;
+            if (t !== 'lasso' && state.remainingToPlace[t] > 0) {
+              state.remainingToPlace[t]--; SFX.place();
+              spawnUnit(t, 'player', pt.x, pt.z);
+              spawnSparks(pt.x, 0.4, pt.z, 0x60a5fa, 8); updateDeployHUD();
+            }
+          }
+        }
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!state.isDrawingLasso || state.phase !== 'DEPLOY') return;
+        mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+        mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+        const hits = raycaster.intersectObject(deployZoneMesh);
+        if (hits.length > 0) {
+          const pt = hits.at(0).point;
+          const last = state.lassoPoints.at(-1);
+          if (!last || Math.hypot(pt.x - last.x, pt.z - last.z) > 0.35) {
+            state.lassoPoints.push({ x: pt.x, z: pt.z }); updateLassoVisual();
+          }
+        }
+      });
+
+      window.addEventListener('pointerup', () => { if (state.isDrawingLasso) { state.isDrawingLasso = false; finishLassoSelection(); } });
+      window.addEventListener('wheel', e => { if (state.phase === 'DEPLOY' || state.phase === 'BATTLE') state.zoom = Math.max(0.45, Math.min(1.5, state.zoom + e.deltaY * 0.0008)); });
+      window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+    }
+
+    function makeChainmailTex() {
+      const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+      const g = c.getContext('2d'); g.fillStyle = '#64748b'; g.fillRect(0, 0, 64, 64);
+      g.strokeStyle = '#cbd5e1'; g.lineWidth = 2;
+      for (let y = 0; y < 64; y += 8) {
+        for (let x = 0; x < 64; x += 8) {
+          g.beginPath(); g.arc(x + ((y / 8) % 2) * 4, y + 4, 3.2, 0, Math.PI * 2); g.stroke();
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(3, 3);
+      return tex;
+    }
+function buildArm(sideSign, mats, armored) {
+      const shoulder = new THREE.Group(); shoulder.position.set(0, 1.38, sideSign * 0.36);
+      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(armored ? 0.16 : 0.11, 12, 10), armored ? mats.armor : mats.body);
+      pauldron.scale.set(1.1, 0.85, 1.1); shoulder.add(pauldron);
+      const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.34, 10), armored ? mats.mail : mats.body);
+      upperArm.position.y = -0.17; upperArm.castShadow = true; shoulder.add(upperArm);
+
+      const elbow = new THREE.Group(); elbow.position.y = -0.34; shoulder.add(elbow);
+      elbow.add(new THREE.Mesh(new THREE.SphereGeometry(armored ? 0.095 : 0.075, 10, 10), armored ? mats.armor : mats.skin));
+      const foreArm = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.068, 0.32, 10), armored ? mats.armor : mats.leather);
+      foreArm.position.y = -0.16; foreArm.castShadow = true; elbow.add(foreArm);
+      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.11), mats.leather);
+      hand.position.y = -0.34; elbow.add(hand);
+      return { shoulder, elbow, hand };
+    }
+
+    function buildLeg(sideSign, mats, armored) {
+      const hip = new THREE.Group(); hip.position.set(0, 0.78, sideSign * 0.17);
+      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.10, 0.38, 10), mats.pants);
+      thigh.position.y = -0.19; thigh.castShadow = true; hip.add(thigh);
+      const knee = new THREE.Group(); knee.position.y = -0.38; hip.add(knee);
+      knee.add(new THREE.Mesh(new THREE.SphereGeometry(armored ? 0.11 : 0.088, 10, 10), armored ? mats.armor : mats.pants));
+      const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.082, 0.34, 10), mats.leather);
+      shin.position.y = -0.17; shin.castShadow = true; knee.add(shin);
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.10, 0.14), mats.darkLeather);
+      boot.position.set(0.06, -0.34, 0); boot.castShadow = true; knee.add(boot);
+      return { hip, knee };
+    }
+
+    function buildDetailedBody(mats, armored, hasBeard) {
+      const rig = new THREE.Group();
+      const mailTex = makeChainmailTex();
+      mats.mail = new THREE.MeshStandardMaterial({ map: mailTex, metalness: 0.65, roughness: 0.35 });
+
+      const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.31, 0.28, 12), armored ? mats.mail : mats.body);
+      skirt.position.y = 0.76; skirt.castShadow = true; rig.add(skirt);
+      const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.25, 0.56, 12), armored ? mats.mail : mats.body);
+      chest.position.y = 1.16; chest.castShadow = true; rig.add(chest);
+      const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.265, 0.265, 0.09, 12), mats.darkLeather);
+      belt.position.y = 0.88; rig.add(belt);
+      const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.11, 0.14), mats.gold);
+      buckle.position.set(0.25, 0.88, 0); rig.add(buckle);
+
+      const headGroup = new THREE.Group(); headGroup.position.y = 1.66;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 14), mats.skin);
+      head.castShadow = true; headGroup.add(head);
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.038, 0.09, 8), mats.skin);
+      nose.rotation.z = -Math.PI / 2; nose.position.set(0.21, -0.01, 0); headGroup.add(nose);
+
+      [-0.07, 0.07].forEach(ez => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), mats.dark);
+        eye.position.set(0.185, 0.035, ez); headGroup.add(eye);
+        const brow = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.02, 0.06), mats.beard);
+        brow.position.set(0.19, 0.07, ez); headGroup.add(brow);
+      });
+
+      if (hasBeard) {
+        const beard = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.26, 10), mats.beard);
+        beard.rotation.x = Math.PI; beard.position.set(0.09, -0.14, 0); headGroup.add(beard);
+      }
+
+      const leftArm = buildArm(1, mats, armored); const rightArm = buildArm(-1, mats, armored);
+      const leftLeg = buildLeg(1, mats, armored); const rightLeg = buildLeg(-1, mats, armored);
+      rig.add(headGroup, leftArm.shoulder, rightArm.shoulder, leftLeg.hip, rightLeg.hip);
+      return { rig, headGroup, leftArm, rightArm, leftLeg, rightLeg };
+    }
+function createUnitMesh(type, team) {
+      const group = new THREE.Group();
+      const isPlayer = team === 'player';
+      const mats = {
+        body: new THREE.MeshStandardMaterial({ color: isPlayer ? 0x1d4ed8 : 0xb91c1c, roughness: 0.55 }),
+        pants: new THREE.MeshStandardMaterial({ color: isPlayer ? 0x1e3a8a : 0x7f1d1d, roughness: 0.75 }),
+        armor: new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.82, roughness: 0.22 }),
+        metal: new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.92, roughness: 0.12 }),
+        skin: new THREE.MeshStandardMaterial({ color: 0xf6c28b, roughness: 0.55 }),
+        leather: new THREE.MeshStandardMaterial({ color: 0x6b3e26, roughness: 0.8 }),
+        darkLeather: new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.85 }),
+        gold: new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.85, roughness: 0.2 }),
+        beard: new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 }),
+        dark: new THREE.MeshStandardMaterial({ color: 0x0f172a })
+      };
+
+      const h = buildDetailedBody(mats, type !== 'archer', type !== 'archer');
+      let horseLegs = new Array();
+
+      if (type === 'sword') {
+        const helm = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.34, 14), mats.armor);
+        helm.position.y = 0.22; h.headGroup.add(helm);
+        const nasal = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.16, 0.03), mats.armor);
+        nasal.position.set(0.22, 0.04, 0); h.headGroup.add(nasal);
+        const aventail = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 0.16, 12, 1, true), mats.mail);
+        aventail.position.y = 0.02; h.headGroup.add(aventail);
+
+        const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.05, 18), mats.body);
+        shield.rotation.x = Math.PI / 2; shield.position.set(0.08, 0, 0.12);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.035, 8, 18), mats.armor);
+        rim.position.set(0.08, 0, 0.12);
+        const boss = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), mats.metal);
+        boss.position.set(0.08, 0, 0.16);
+        h.leftArm.hand.add(shield, rim, boss);
+
+        const sword = new THREE.Group();
+        const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), mats.gold); pommel.position.y = -0.12;
+        const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.22, 8), mats.darkLeather);
+        const guard = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.34), mats.gold); guard.position.y = 0.12;
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.96, 0.11), mats.metal); blade.position.y = 0.6;
+        sword.add(pommel, grip, guard, blade); sword.rotation.z = -Math.PI / 2;
+        h.rightArm.hand.add(sword);
+      } else if (type === 'archer') {
+        const hood = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.34, 12), mats.body);
+        hood.position.set(-0.04, 0.18, 0); hood.rotation.z = 0.28; h.headGroup.add(hood);
+        const quiver = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.08, 0.62, 10), mats.leather);
+        quiver.position.set(-0.28, 1.15, -0.1); quiver.rotation.z = 0.35; h.rig.add(quiver);
+        [-0.03, 0, 0.03].forEach(off => {
+          const feather = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.14, 0.04), mats.metal);
+          feather.position.set(-0.39 + off, 1.48, -0.1 + off); h.rig.add(feather);
+        });
+        const bow = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.035, 8, 18, Math.PI), mats.leather);
+        bow.rotation.z = -Math.PI / 2;
+        const string = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1.15, 6), mats.metal);
+        string.rotation.z = Math.PI / 2;
+        h.leftArm.hand.add(bow, string);
+      } else if (type === 'commander') {
+        const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.12, 14), mats.gold);
+        crown.position.y = 0.16; h.headGroup.add(crown);
+        const cape = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.2, 0.68), mats.body);
+        cape.position.set(-0.32, 1.05, 0); cape.rotation.z = 0.28; h.rig.add(cape);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 8), mats.darkLeather); pole.position.y = 0.9;
+        const spearTip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.2, 8), mats.gold); spearTip.position.y = 2.15;
+        const flag = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.58, 0.9), mats.gold); flag.position.set(0, 1.72, -0.45);
+        h.leftArm.hand.add(pole, spearTip, flag);
+        const saber = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.98, 0.11), mats.metal);
+        saber.position.y = 0.52; saber.rotation.z = -Math.PI / 2; h.rightArm.hand.add(saber);
+      } else if (type === 'hero') {
+        const horse = new THREE.Group();
+        const hMat = new THREE.MeshStandardMaterial({ color: isPlayer ? 0x5c2d16 : 0x1e293b, roughness: 0.55 });
+        const hBody = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.44, 1.55, 12), hMat);
+        hBody.rotation.z = Math.PI / 2; hBody.position.y = 1.05; hBody.castShadow = true; horse.add(hBody);
+        const blanket = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.82, 0.86), mats.body);
+        blanket.position.set(-0.08, 1.06, 0); horse.add(blanket);
+        const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.22, 0.65), mats.darkLeather);
+        saddle.position.set(-0.08, 1.48, 0); horse.add(saddle);
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 0.85, 10), hMat);
+        neck.position.set(0.75, 1.52, 0); neck.rotation.z = -0.42; horse.add(neck);
+        const mane = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.82, 0.14), mats.beard);
+        mane.position.set(0.62, 1.58, 0); mane.rotation.z = -0.42; horse.add(mane);
+        const hHead = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.28, 0.30), hMat);
+        hHead.position.set(1.05, 1.82, 0); hHead.rotation.z = -0.25; horse.add(hHead);
+        [-0.1, 0.1].forEach(ez => { const ear = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.14, 6), hMat); ear.position.set(0.92, 2.02, ez); horse.add(ear); });
+        const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.13, 0.9, 8), mats.beard);
+        tail.position.set(-0.92, 0.92, 0); tail.rotation.z = 0.45; horse.add(tail);
+        [[-0.58, -0.25], [-0.58, 0.25], [0.58, -0.25], [0.58, 0.25]].forEach(([lx, lz]) => {
+          const lp = new THREE.Group(); lp.position.set(lx, 0.78, lz);
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.068, 0.68, 8), hMat); leg.position.y = -0.34;
+          const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.09, 8), mats.dark); hoof.position.y = -0.71;
+          lp.add(leg, hoof); horse.add(lp); horseLegs.push(lp);
+        });
+        group.add(horse); h.rig.position.set(-0.08, 0.76, 0);
+        h.leftLeg.hip.rotation.z = -0.45; h.leftLeg.knee.rotation.z = 0.55;
+        h.rightLeg.hip.rotation.z = -0.45; h.rightLeg.knee.rotation.z = 0.55;
+        const helm = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.46, 14), mats.gold); helm.position.y = 0.26; h.headGroup.add(helm);
+        const cape = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.18, 0.72), mats.body); cape.position.set(-0.34, 1.05, 0); cape.rotation.z = 0.35; h.rig.add(cape);
+        const bigSword = new THREE.Group();
+        const bGuard = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.52), mats.gold); bGuard.position.y = 0.16;
+        const bBlade = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.65, 0.17), mats.metal); bBlade.position.y = 0.98;
+        bigSword.add(bGuard, bBlade); bigSword.rotation.z = -Math.PI / 2; h.rightArm.hand.add(bigSword);
+      }
+
+      group.add(h.rig);
+      const ringMesh = new THREE.Mesh(new THREE.RingGeometry(0.58, 0.74, 24), new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide }));
+      ringMesh.rotation.x = -Math.PI / 2; ringMesh.position.y = 0.05; ringMesh.visible = false; group.add(ringMesh);
+      const hpBg = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 0.18), new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide }));
+      const hpFg = new THREE.Mesh(new THREE.PlaneGeometry(1.28, 0.12), new THREE.MeshBasicMaterial({ color: isPlayer ? 0x4ade80 : 0xf87171, side: THREE.DoubleSide }));
+      hpFg.position.z = 0.01;
+      const hpGroup = new THREE.Group(); hpGroup.add(hpBg, hpFg); hpGroup.position.y = type === 'hero' ? 3.55 : 2.45; group.add(hpGroup);
+      if (!isPlayer) group.rotation.y = Math.PI;
+      return { group, hpFg, hpGroup, ringMesh, parts: { ...h, isMounted: type === 'hero', horseLegs } };
+    }
+const STORAGE_KEY = 'bitva_zastav_saves_v3';
+
+    function getAllSaves() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : new Array();
+      } catch (e) {
+        return new Array();
+      }
+    }
+
+    function openSaveModal() {
+      if (state.battleNum >= 3) {
+        document.getElementById('save-name-input').value = `Дружина (Бой #${state.battleNum})`;
+        document.getElementById('modal-save').classList.remove('hidden');
+      }
+    }
+
+    function closeModals() {
+      document.getElementById('modal-save').classList.add('hidden');
+      document.getElementById('modal-load').classList.add('hidden');
+    }
+
+    function confirmSave() {
+      const name = document.getElementById('save-name-input').value.trim() || `Дружина #${getAllSaves().length + 1}`;
+      const deployedUnits = state.units.filter(u => u.team === 'player').map(u => ({
+        type: u.type,
+        x: Number(u.mesh.position.x.toFixed(2)),
+        z: Number(u.mesh.position.z.toFixed(2)),
+        regimentId: u.regimentId || 0
+      }));
+      const saves = getAllSaves();
+      saves.unshift({
+        id: Date.now(),
+        name,
+        battleNum: state.battleNum,
+        gold: state.gold,
+        roster: { ...state.roster },
+        deployedUnits
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(saves));
+      SFX.coin();
+      closeModals();
+      document.getElementById('hud-hint').innerText = `💾 Сохранено «${name}» (только дружина, расстановка и полки)!`;
+    }
+
+    function openLoadModal() {
+      const list = document.getElementById('save-list-container');
+      const saves = getAllSaves();
+      list.innerHTML = saves.length === 0 ? '<div style="color:#94a3b8;text-align:center;padding:16px;">Нет сохранений (доступно с 3 сражения)</div>' : '';
+      saves.forEach(s => {
+        const item = document.createElement('div');
+        item.className = 'save-item';
+        item.innerHTML = `<div><div style="font-weight:bold;color:#fbbf24;">${s.name}</div><div style="color:#94a3b8;font-size:12px;">Бой #${s.battleNum} | Воинов: ${s.deployedUnits.length} | 💰 ${s.gold}</div></div><div><button class="btn btn-sm btn-green" onclick="loadSavedArmy(${s.id})">Загрузить</button><button class="btn btn-sm btn-red" onclick="deleteSavedArmy(${s.id})">✖</button></div>`;
+        list.appendChild(item);
+      });
+      document.getElementById('modal-load').classList.remove('hidden');
+    }
+
+    function deleteSavedArmy(id) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(getAllSaves().filter(s => s.id !== id)));
+      openLoadModal();
+    }
+
+    function loadSavedArmy(id) {
+      const found = getAllSaves().find(s => s.id === id);
+      if (!found) return;
+      closeModals();
+      state.battleNum = found.battleNum || 3;
+      state.gold = found.gold ?? 50;
+      state.roster = {
+        sword: found.roster.sword || 0,
+        archer: found.roster.archer || 0,
+        hero: found.roster.hero || 0,
+        commander: found.roster.commander || 0
+      };
+      startDeploy(found.deployedUnits || new Array());
+      SFX.regiment();
+      document.getElementById('hud-hint').innerText = `📂 Загружена дружина «${found.name}» с позициями и полками!`;
+    }
+function spawnSparks(x, y, z, colorHex, count = 10) {
+      const geo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+      const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+      for (let i = 0; i < count; i++) {
+        const p = new THREE.Mesh(geo, mat);
+        p.position.set(x, y, z);
+        scene.add(p);
+        state.particles.push({ mesh: p, vx: (Math.random() - 0.5) * 7, vy: 2 + Math.random() * 5, vz: (Math.random() - 0.5) * 7, life: 0.35 });
+      }
+    }
+
+    function openCamp() {
+      SFX.startMusic();
+      state.phase = 'CAMP';
+      clearArena();
+      if (deployZoneMesh) deployZoneMesh.visible = false;
+      document.getElementById('camp-gold').innerText = state.gold;
+      document.getElementById('camp-wave').innerText = `Сражение #${state.battleNum}`;
+      const container = document.getElementById('shop-cards');
+      container.innerHTML = '';
+      Object.entries(UNIT_DEFS).forEach(([key, def]) => {
+        const unlocked = state.battleNum >= def.unlockBattle;
+        const canBuy = unlocked && state.gold >= def.cost;
+        const card = document.createElement('div');
+        card.className = `card ${unlocked ? '' : 'locked'}`;
+        card.innerHTML = `<div><div class="card-icon">${def.icon}</div><div class="card-title">${def.name}</div><div class="card-stats">${def.desc}<br>❤️ ${def.hp} | ⚔️ ${def.dmg}</div></div><div><div class="card-count">В отряде: ${state.roster[key]}</div>${unlocked ? `<button class="btn btn-sm btn-green" style="width:100%;margin:0" ${canBuy ? '' : 'disabled'} onclick="buyUnit('${key}')">Купить за 💰 ${def.cost}</button>` : `<button class="btn btn-sm" style="width:100%;margin:0" disabled>🔒 Сражение #${def.unlockBattle}</button>`}</div>`;
+        container.appendChild(card);
+      });
+      showScreen('screen-camp');
+    }
+
+    function buyUnit(type) {
+      if (state.gold >= UNIT_DEFS[type].cost) {
+        state.gold -= UNIT_DEFS[type].cost;
+        state.roster[type]++;
+        SFX.coin();
+        openCamp();
+      }
+    }
+
+    function clearArena() {
+      if (!scene) return;
+      state.units.forEach(u => scene.remove(u.mesh));
+      state.arrows.forEach(a => scene.remove(a.mesh));
+      state.particles.forEach(p => scene.remove(p.mesh));
+      if (state.lassoLine) { scene.remove(state.lassoLine); state.lassoLine = null; }
+      state.units = new Array();
+      state.arrows = new Array();
+      state.particles = new Array();
+    }
+
+    function spawnUnit(type, team, x, z, regimentId = 0) {
+      const def = UNIT_DEFS[type];
+      const { group, hpFg, hpGroup, ringMesh, parts } = createUnitMesh(type, team);
+      group.position.set(x, 0, z);
+      scene.add(group);
+      const u = { type, team, hp: def.hp, maxHp: def.hp, dmg: def.dmg, range: def.range, speed: def.speed, cd: def.cd, timer: Math.random() * 0.4, animTimer: 0, hurtTimer: 0, walkPhase: Math.random() * 6, regimentId: 0, mesh: group, hpFg, hpGroup, ringMesh, parts };
+      if (regimentId > 0 && team === 'player') setUnitRegiment(u, regimentId, REGIMENT_COLORS.at((regimentId - 1) % REGIMENT_COLORS.length));
+      state.units.push(u);
+    }
+
+    function startDeploy(savedFormation = null) {
+      state.phase = 'DEPLOY';
+      clearArena();
+      state.remainingToPlace = { ...state.roster };
+      if (deployZoneMesh) deployZoneMesh.visible = true;
+
+      let budget = Math.max(35 * state.battleNum, Math.round((state.roster.sword * 35 + state.roster.archer * 50 + state.roster.hero * 115 + state.roster.commander * 140) * 0.95));
+      const enemies = new Array();
+      while (budget >= 35) {
+        if (state.battleNum >= 7 && budget >= 110 && Math.random() < 0.35) { enemies.push('hero'); budget -= 110; }
+        else if (state.battleNum >= 3 && budget >= 50 && Math.random() < 0.45) { enemies.push('archer'); budget -= 50; }
+        else { enemies.push('sword'); budget -= 35; }
+      }
+      enemies.forEach((t, idx) => spawnUnit(t, 'enemy', (t === 'archer' ? 11 : 6) + Math.floor(idx / 5) * 2.5, ((idx % 5) - 2) * 3.6));
+
+      if (Array.isArray(savedFormation) && savedFormation.length > 0) {
+        let maxR = 0;
+        savedFormation.forEach(it => {
+          if (state.remainingToPlace[it.type] > 0) {
+            state.remainingToPlace[it.type]--;
+            spawnUnit(it.type, 'player', it.x, it.z, it.regimentId || 0);
+            if ((it.regimentId || 0) > maxR) maxR = it.regimentId;
+          }
+        });
+        state.nextRegimentId = maxR + 1;
+      }
+
+      showScreen(null);
+      document.getElementById('hud').classList.remove('hidden');
+      document.getElementById('deploy-controls').classList.remove('hidden');
+      document.getElementById('battle-controls').classList.add('hidden');
+      document.getElementById('hud-phase').innerText = `СРАЖЕНИЕ #${state.battleNum} — РАССТАНОВКА`;
+      document.getElementById('btn-save-deploy').classList.toggle('hidden', state.battleNum < 3);
+
+      const tipBox = document.getElementById('tactic-tip');
+      if (state.consecutiveLosses >= 2) {
+        tipBox.innerText = '💡 Совет: ставь Мечников плотным строем впереди, а Лучников прячь далеко за их спинами!';
+        tipBox.classList.remove('hidden');
+      } else {
+        tipBox.classList.add('hidden');
+      }
+
+      selectType(['sword', 'archer', 'hero', 'commander'].find(t => state.remainingToPlace[t] > 0) || 'sword');
+      updateDeployHUD();
+    }
+function backToCamp() { openCamp(); }
+
+    function selectType(type) {
+      state.selectedType = type;
+      ['sword', 'archer', 'hero', 'commander', 'lasso'].forEach(t => {
+        document.getElementById(`pick-${t}`).classList.toggle('selected', t === type);
+      });
+    }
+
+    function updateDeployHUD() {
+      let left = 0, placed = 0;
+      ['sword', 'archer', 'hero', 'commander'].forEach(t => {
+        const rem = state.remainingToPlace[t];
+        left += rem;
+        placed += (state.roster[t] - rem);
+        document.getElementById(`rem-${t}`).innerText = rem;
+        document.getElementById(`pick-${t}`).disabled = rem <= 0;
+      });
+      const hasCmd = state.units.some(u => u.team === 'player' && u.type === 'commander');
+      document.getElementById('pick-lasso').classList.toggle('hidden', !hasCmd);
+      if (state.selectedType !== 'lasso' && state.remainingToPlace[state.selectedType] <= 0 && left > 0) {
+        selectType(['sword', 'archer', 'hero', 'commander'].find(t => state.remainingToPlace[t] > 0));
+      } else if (left === 0 && hasCmd) {
+        selectType('lasso');
+      }
+      document.getElementById('btn-fight').disabled = placed === 0;
+    }
+
+    function beginBattle() {
+      SFX.horn();
+      state.phase = 'BATTLE';
+      if (deployZoneMesh) deployZoneMesh.visible = false;
+      document.getElementById('tactic-tip').classList.add('hidden');
+      document.getElementById('deploy-controls').classList.add('hidden');
+      document.getElementById('battle-controls').classList.remove('hidden');
+      document.getElementById('hud-phase').innerText = `СРАЖЕНИЕ #${state.battleNum} — ИДЁТ БОЙ`;
+    }
+
+    function updateBattle(dt, now) {
+      const sDt = dt * state.gameSpeed;
+      for (let i = state.arrows.length - 1; i >= 0; i--) {
+        const a = state.arrows.at(i);
+        if (a.target.hp <= 0) { scene.remove(a.mesh); state.arrows.splice(i, 1); continue; }
+        const dir = a.target.mesh.position.clone().add(new THREE.Vector3(0, 1, 0)).sub(a.mesh.position);
+        if (dir.length() < 0.65) {
+          a.target.hp -= a.dmg;
+          SFX.arrowHit();
+          spawnSparks(a.target.mesh.position.x, 1.1, a.target.mesh.position.z, 0xfef08a, 6);
+          scene.remove(a.mesh);
+          state.arrows.splice(i, 1);
+        } else {
+          a.mesh.position.addScaledVector(dir.normalize(), 23 * sDt);
+          a.mesh.lookAt(a.target.mesh.position);
+        }
+      }
+
+      let foot = false, horse = false;
+      for (const u of state.units) {
+        if (u.hp <= 0) continue;
+        let near = null, minD = Infinity;
+        for (const o of state.units) {
+          if (o.team !== u.team && o.hp > 0) {
+            const d = u.mesh.position.distanceTo(o.mesh.position);
+            if (d < minD) { minD = d; near = o; }
+          }
+        }
+        if (!near) continue;
+        u.mesh.rotation.y = Math.atan2(near.mesh.position.x - u.mesh.position.x, near.mesh.position.z - u.mesh.position.z) - Math.PI / 2;
+        u.timer -= sDt;
+
+        if (minD > u.range) {
+          if (u.type === 'hero') horse = true; else foot = true;
+          const mDir = new THREE.Vector3().subVectors(near.mesh.position, u.mesh.position).normalize();
+          if (u.regimentId > 0) {
+            const center = new THREE.Vector3();
+            let cnt = 0;
+            state.units.forEach(m => {
+              if (m !== u && m.team === u.team && m.regimentId === u.regimentId && m.hp > 0) {
+                center.add(m.mesh.position);
+                cnt++;
+              }
+            });
+            if (cnt > 0 && center.divideScalar(cnt).distanceTo(u.mesh.position) > 1.8) {
+              mDir.addScaledVector(center.sub(u.mesh.position).normalize(), 0.35);
+            }
+          }
+          u.mesh.position.addScaledVector(mDir.normalize(), Math.min(u.speed * sDt, minD - u.range + 0.05));
+          u.walkPhase += sDt * 11;
+          u.parts.leftLeg.hip.rotation.z = Math.sin(u.walkPhase) * 0.65;
+          u.parts.rightLeg.hip.rotation.z = -Math.sin(u.walkPhase) * 0.65;
+        } else {
+          u.parts.leftLeg.hip.rotation.z = 0;
+          u.parts.rightLeg.hip.rotation.z = 0;
+          if (u.timer <= 0) {
+            u.timer = u.cd;
+            u.animTimer = 1.0;
+            if (u.type === 'archer') {
+              SFX.bowShoot();
+              const ar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.85), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+              ar.position.copy(u.mesh.position).add(new THREE.Vector3(0, 1.35, 0));
+              scene.add(ar);
+              state.arrows.push({ mesh: ar, target: near, dmg: u.dmg });
+            } else {
+              near.hp -= u.dmg;
+              if (u.type === 'hero') { SFX.heroHit(); state.shake = 0.22; } else SFX.swordHit();
+              spawnSparks(near.mesh.position.x, 1.1, near.mesh.position.z, 0xf8fafc, 8);
+            }
+          }
+        }
+        if (u.animTimer > 0) {
+          u.animTimer = Math.max(0, u.animTimer - sDt * 3.5);
+          u.parts.rightArm.shoulder.rotation.z = 0.4 + Math.sin(u.animTimer * Math.PI) * 1.6;
+        }
+      }
+      if (horse) SFX.horseHoof(now); else if (foot) SFX.footstep(now);
+
+      let pAlive = 0, eAlive = 0;
+      for (let i = state.units.length - 1; i >= 0; i--) {
+        const u = state.units.at(i);
+        if (u.hp <= 0) { scene.remove(u.mesh); state.units.splice(i, 1); continue; }
+        if (u.team === 'player') pAlive++; else eAlive++;
+        const r = Math.max(0, u.hp / u.maxHp);
+        u.hpFg.scale.x = r;
+        u.hpFg.position.x = -(1 - r) * 0.64;
+        u.hpGroup.lookAt(camera.position);
+      }
+      document.getElementById('battle-status').innerText = `Дружина: ${pAlive}  ⚔️  Враги: ${eAlive}`;
+      if (pAlive === 0 || eAlive === 0) endBattle(pAlive > 0);
+    }
+function endBattle(isWin) {
+      state.phase = 'RESULT';
+      if (isWin) {
+        SFX.victory();
+        state.consecutiveLosses = 0;
+        const rew = 45 + state.battleNum * 15;
+        state.gold += rew;
+        state.battleNum++;
+        document.getElementById('res-title').innerText = 'ПОБЕДА!';
+        document.getElementById('res-title').style.color = '#4ade80';
+        document.getElementById('res-desc').innerText = `Враг разбит! Добыча: +${rew} золота.`;
+      } else {
+        SFX.defeat();
+        state.consecutiveLosses++;
+        document.getElementById('res-title').innerText = 'ПОРАЖЕНИЕ';
+        document.getElementById('res-title').style.color = '#f87171';
+        document.getElementById('res-desc').innerText = 'Дружина разбита. За поражение золота не даётся.';
+      }
+      showScreen('screen-result');
+    }
+
+    function finishBattle() { openCamp(); }
+
+    const keys = {};
+    window.addEventListener('keydown', e => keys[e.code] = true);
+    window.addEventListener('keyup', e => keys[e.code] = false);
+
+    let lastTime = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      state.torches.forEach(t => {
+        const flick = 0.85 + Math.sin(now * 0.015 + t.offset) * 0.25;
+        t.flame.scale.set(1, flick, 1);
+        t.light.intensity = 0.7 + flick * 0.35;
+      });
+
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles.at(i);
+        p.life -= dt;
+        if (p.life <= 0) { scene.remove(p.mesh); state.particles.splice(i, 1); continue; }
+        p.vy -= 14 * dt;
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += p.vz * dt;
+        p.mesh.scale.setScalar(Math.max(0.1, p.life * 2));
+      }
+
+      if (state.phase === 'DEPLOY' || state.phase === 'BATTLE') {
+        const ms = 16 * dt * state.zoom;
+        if (keys['KeyW']) camTarget.z -= ms;
+        if (keys['KeyS']) camTarget.z += ms;
+        if (keys['KeyA']) camTarget.x -= ms;
+        if (keys['KeyD']) camTarget.x += ms;
+        camera.position.set(camTarget.x, 22 * state.zoom, camTarget.z + 21 * state.zoom);
+        camera.lookAt(camTarget.x, 0.8, camTarget.z);
+      } else {
+        const t = now * 0.00025;
+        camera.position.set(Math.sin(t) * 23, 18, Math.cos(t) * 23);
+        camera.lookAt(0, 0, 0);
+      }
+
+      if (state.phase === 'BATTLE') updateBattle(dt, now);
+      renderer.render(scene, camera);
+    }
+
+    (function loadEngine() {
+      const s = document.createElement('script');
+      const host = ['cdnjs', 'cloudflare', 'com'].join('.');
+      s.src = 'https://' + host + '/ajax/libs/three.js/r128/three.min.js';
+      s.onload = init3D;
+      document.head.appendChild(s);
+    })();
+  </script>
+</body>
+</html>
